@@ -77,6 +77,11 @@ export default function CobrarMembresia() {
   const [membresias,  setMembresias]  = useState([]);
   const [search,      setSearch]      = useState("");
   const [miembro,     setMiembro]     = useState(null);
+  // Cobro "Sin miembro" (General): visita o cobro directo sin asociarlo a
+  // ningun miembro -- igual que ventas.py/POSCheckoutModal.jsx para el POS.
+  // Al activarlo se fuerza tipo_pago="visita" en el backend y no se crea
+  // ninguna membresia vigente, solo el registro del Pago.
+  const [sinMiembro,  setSinMiembro]  = useState(false);
   const [membresia,   setMembresia]   = useState(null);
   const [metodo,      setMetodo]      = useState("Efectivo");
   // Renovacion (miembro ya tenia membresia) o inscripcion y primer pago
@@ -119,10 +124,11 @@ export default function CobrarMembresia() {
 
   const membresiasFiltradas = membresias.filter(m => m.activo !== false);
 
-  const esInscripcion      = tipoPago === "inscripcion";
+  const esInscripcion      = !sinMiembro && tipoPago === "inscripcion";
   const esTransferencia    = metodo === "Transferencia";
   const costoInscripcionNum = Number(costoInscripcion);
-  const canSubmit = miembro && membresia && metodo &&
+  const tipoPagoEnvio = sinMiembro ? "visita" : tipoPago;
+  const canSubmit = (miembro || sinMiembro) && membresia && metodo &&
     (!esInscripcion || (costoInscripcion !== "" && costoInscripcionNum > 0)) &&
     (!esTransferencia || referencia.trim() !== "") &&
     (!fechaManual || fechaPago !== "");
@@ -137,28 +143,30 @@ export default function CobrarMembresia() {
     setSubmitting(true);
     try {
       await registrarPago({
-        id_miembro:        miembro.id,
+        id_miembro:        sinMiembro ? null : miembro.id,
         id_membresia:      Number(membresia.id_membresia || membresia.id),
         metodo_pago:       metodo,
-        tipo_pago:         tipoPago,
+        tipo_pago:         tipoPagoEnvio,
         ...(esInscripcion ? { costo_inscripcion: costoInscripcionNum } : {}),
         ...(esTransferencia ? { referencia: referencia.trim() } : {}),
         ...(fechaManual && fechaPago ? { fecha_pago: horaPago ? `${fechaPago}T${horaPago}` : fechaPago } : {}),
       });
       setSuccess({
-        miembro:           miembro.nombre,
+        miembro:           sinMiembro ? null : miembro.nombre,
+        sinMiembro,
         plan:              membresia.nombre,
         monto:             membresia.precio,
         metodo,
         referencia:        esTransferencia ? referencia.trim() : null,
         duracion:          membresia.duracion_meses,
-        tipoPago,
+        tipoPago:          tipoPagoEnvio,
         costoInscripcion:  esInscripcion ? costoInscripcionNum : null,
         montoTotal,
         fechaPago:         fechaManual && fechaPago ? fechaPago : null,
       });
       // Reset form
       setMiembro(null);
+      setSinMiembro(false);
       setMembresia(null);
       setMetodo("Efectivo");
       setTipoPago("renovacion");
@@ -205,7 +213,38 @@ export default function CobrarMembresia() {
                 <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>Miembro</h3>
               </div>
 
-              {miembro ? (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 }}>
+                <button
+                  type="button"
+                  onClick={() => setSinMiembro(false)}
+                  style={{
+                    padding: "10px", borderRadius: 8, cursor: "pointer", fontWeight: 600, fontSize: 13,
+                    border: !sinMiembro ? "2px solid var(--accent)" : "1px solid var(--border)",
+                    background: !sinMiembro ? "var(--accent-dim)" : "var(--bg-input)",
+                    color: !sinMiembro ? "var(--accent-soft)" : "var(--text-secondary)",
+                    transition: "border-color .15s, background .15s",
+                  }}
+                >Miembro registrado</button>
+                <button
+                  type="button"
+                  onClick={() => { setSinMiembro(true); setMiembro(null); setSearch(""); setTipoPago("renovacion"); setCostoInscripcion(""); }}
+                  style={{
+                    padding: "10px", borderRadius: 8, cursor: "pointer", fontWeight: 600, fontSize: 13,
+                    border: sinMiembro ? "2px solid var(--accent)" : "1px solid var(--border)",
+                    background: sinMiembro ? "var(--accent-dim)" : "var(--bg-input)",
+                    color: sinMiembro ? "var(--accent-soft)" : "var(--text-secondary)",
+                    transition: "border-color .15s, background .15s",
+                  }}
+                >Sin miembro (General)</button>
+              </div>
+
+              {sinMiembro ? (
+                <div style={{ padding: "14px 16px", background: "var(--bg-input)", borderRadius: 8, fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.5 }}>
+                  Se registrará como <strong style={{ color: "var(--text-primary)" }}>visita / cobro general</strong>, sin
+                  asociarlo a ningún miembro. No se crea ninguna membresía vigente, solo
+                  queda el registro del pago (igual que una venta de mostrador sin miembro).
+                </div>
+              ) : miembro ? (
                 <MemberCard miembro={miembro} onClear={() => { setMiembro(null); setSearch(""); }} />
               ) : (
                 <>
@@ -260,49 +299,57 @@ export default function CobrarMembresia() {
                 <MoneyIcon />
                 <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>Tipo de Cobro</h3>
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: esInscripcion ? 14 : 0 }}>
-                <button
-                  type="button"
-                  onClick={() => setTipoPago("renovacion")}
-                  style={{
-                    padding: "10px", borderRadius: 8, cursor: "pointer", fontWeight: 600, fontSize: 13,
-                    border: !esInscripcion ? "2px solid var(--accent)" : "1px solid var(--border)",
-                    background: !esInscripcion ? "var(--accent-dim)" : "var(--bg-input)",
-                    color: !esInscripcion ? "var(--accent-soft)" : "var(--text-secondary)",
-                    transition: "border-color .15s, background .15s",
-                  }}
-                >Renovación</button>
-                <button
-                  type="button"
-                  onClick={() => setTipoPago("inscripcion")}
-                  style={{
-                    padding: "10px", borderRadius: 8, fontWeight: 600, fontSize: 13,
-                    cursor: "pointer",
-                    border: esInscripcion ? "2px solid var(--accent)" : "1px solid var(--border)",
-                    background: esInscripcion ? "var(--accent-dim)" : "var(--bg-input)",
-                    color: esInscripcion ? "var(--accent-soft)" : "var(--text-secondary)",
-                    transition: "border-color .15s, background .15s",
-                  }}
-                >Inscripción y primer pago</button>
-              </div>
-              {esInscripcion && (
-                <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 }}>
-                    Costo de inscripción
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    style={inputSt}
-                    placeholder="0.00"
-                    value={costoInscripcion}
-                    onChange={e => setCostoInscripcion(e.target.value)}
-                  />
-                  <p style={{ fontSize: 11, color: "var(--text-secondary)", marginTop: 6, lineHeight: 1.4 }}>
-                    Captúralo a mano según lo que cobre la sucursal; se suma al precio del plan elegido abajo.
-                  </p>
+              {sinMiembro ? (
+                <div style={{ padding: "10px 14px", background: "var(--bg-input)", borderRadius: 8, fontSize: 12, color: "var(--text-secondary)" }}>
+                  No aplica para un cobro Sin miembro — se registra directamente como <strong style={{ color: "var(--text-primary)" }}>Visita</strong>.
                 </div>
+              ) : (
+                <>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: esInscripcion ? 14 : 0 }}>
+                    <button
+                      type="button"
+                      onClick={() => setTipoPago("renovacion")}
+                      style={{
+                        padding: "10px", borderRadius: 8, cursor: "pointer", fontWeight: 600, fontSize: 13,
+                        border: !esInscripcion ? "2px solid var(--accent)" : "1px solid var(--border)",
+                        background: !esInscripcion ? "var(--accent-dim)" : "var(--bg-input)",
+                        color: !esInscripcion ? "var(--accent-soft)" : "var(--text-secondary)",
+                        transition: "border-color .15s, background .15s",
+                      }}
+                    >Renovación</button>
+                    <button
+                      type="button"
+                      onClick={() => setTipoPago("inscripcion")}
+                      style={{
+                        padding: "10px", borderRadius: 8, fontWeight: 600, fontSize: 13,
+                        cursor: "pointer",
+                        border: esInscripcion ? "2px solid var(--accent)" : "1px solid var(--border)",
+                        background: esInscripcion ? "var(--accent-dim)" : "var(--bg-input)",
+                        color: esInscripcion ? "var(--accent-soft)" : "var(--text-secondary)",
+                        transition: "border-color .15s, background .15s",
+                      }}
+                    >Inscripción y primer pago</button>
+                  </div>
+                  {esInscripcion && (
+                    <div>
+                      <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 }}>
+                        Costo de inscripción
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        style={inputSt}
+                        placeholder="0.00"
+                        value={costoInscripcion}
+                        onChange={e => setCostoInscripcion(e.target.value)}
+                      />
+                      <p style={{ fontSize: 11, color: "var(--text-secondary)", marginTop: 6, lineHeight: 1.4 }}>
+                        Captúralo a mano según lo que cobre la sucursal; se suma al precio del plan elegido abajo.
+                      </p>
+                    </div>
+                  )}
+                </>
               )}
             </div>
 
@@ -451,9 +498,9 @@ export default function CobrarMembresia() {
                 <p style={{ margin: "0 0 20px", color: "var(--text-secondary)", fontSize: 13 }}>El cobro se registró exitosamente</p>
                 <div style={{ background: "var(--bg-input)", borderRadius: 10, padding: "16px", textAlign: "left", marginBottom: 20 }}>
                   {[
-                    ["Miembro",   success.miembro],
+                    ["Miembro",   success.sinMiembro ? "Sin miembro (visita general)" : success.miembro],
                     ["Plan",      success.plan],
-                    ["Tipo",      success.tipoPago === "inscripcion" ? "Inscripción y primer pago" : "Renovación"],
+                    ["Tipo",      success.tipoPago === "visita" ? "Visita (sin miembro)" : success.tipoPago === "inscripcion" ? "Inscripción y primer pago" : "Renovación"],
                     ...(success.tipoPago === "inscripcion"
                       ? [
                           ["Costo de inscripción",   fmt(success.costoInscripcion)],
@@ -485,9 +532,9 @@ export default function CobrarMembresia() {
                 <h3 style={{ margin: "0 0 16px", fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>Resumen del cobro</h3>
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   {[
-                    ["Miembro",  miembro  ? miembro.nombre   : "—"],
+                    ["Miembro",  sinMiembro ? "Sin miembro (visita general)" : (miembro ? miembro.nombre : "—")],
                     ["Plan",     membresia ? membresia.nombre : "—"],
-                    ["Tipo",     esInscripcion ? "Inscripción y primer pago" : "Renovación"],
+                    ["Tipo",     sinMiembro ? "Visita (sin miembro)" : (esInscripcion ? "Inscripción y primer pago" : "Renovación")],
                     ...(esInscripcion
                       ? [
                           ["Costo de inscripción",   costoInscripcionNum > 0 ? fmt(costoInscripcionNum) : "—"],
