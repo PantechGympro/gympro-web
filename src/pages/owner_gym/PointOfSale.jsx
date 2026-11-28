@@ -17,7 +17,7 @@ import {
   FiClock, FiChevronLeft, FiChevronRight, FiCreditCard, FiUser,
   FiFileText,
 } from "react-icons/fi";
-import Swal from "sweetalert2";
+import { useToast } from "../../hooks/useToast";
 import { getProductos, toggleProducto, eliminarProducto, getMiembros, getVentas } from "../../api/owner_gym";
 import { reconciliarSilencioso } from "../../api/pagosOnline";
 import ProductoModal       from "./POSProductoModal";
@@ -144,6 +144,7 @@ function StockAlertBar({ productos }) {
    TAB: GESTION DE PRODUCTOS
 ══════════════════════════════════════════ */
 function TabProductos() {
+  const { toast, confirm, ToastPortal } = useToast();
   const [productos,  setProductos]  = useState([]);
   const [loading,    setLoading]    = useState(true);
   const [modalProd,  setModalProd]  = useState(null);
@@ -170,11 +171,24 @@ function TabProductos() {
   };
 
   const handleDelete = async (id, nombre) => {
-    if (!window.confirm(`Eliminar "${nombre}"? Esta accion no se puede deshacer.`)) return;
+    // Dialogo tematico (ya no window.confirm -- alerta nativa del navegador,
+    // sin estilo y bloqueante) para que las alertas del POS sean consistentes
+    // con el resto del panel en vez de invasivas.
+    const ok = await confirm({
+      title: `¿Eliminar "${nombre}"?`,
+      message: "Esta acción no se puede deshacer.",
+      type: "danger",
+      confirmText: "Sí, eliminar",
+      cancelText: "Cancelar",
+    });
+    if (!ok) return;
     try {
       await eliminarProducto(id);
       setProductos(ps => ps.filter(p => p.id !== id));
-    } catch { /* silente */ }
+      toast.success("Producto eliminado", `"${nombre}" fue eliminado del catálogo.`);
+    } catch {
+      toast.error("Error", `No se pudo eliminar "${nombre}".`);
+    }
   };
 
   const cats = ["Todos", ...Array.from(new Set(productos.map(p => p.categoria)))];
@@ -185,6 +199,7 @@ function TabProductos() {
 
   return (
     <div style={{ padding: "20px 28px", overflowY: "auto", flex: 1 }}>
+      <ToastPortal />
       {/* Barra superior */}
       <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 20, flexWrap: "wrap" }}>
         <input style={{ ...inputSt, width: 200 }} placeholder="Buscar producto..." value={search} onChange={e => setSearch(e.target.value)} />
@@ -300,6 +315,7 @@ function TabProductos() {
    TAB: NUEVA VENTA
 ══════════════════════════════════════════ */
 function TabVenta() {
+  const { toast, ToastPortal } = useToast();
   const [productos,   setProductos]   = useState([]);
   const [miembros,    setMiembros]    = useState([]);
   const [loadingInit, setLoadingInit] = useState(true);
@@ -320,15 +336,15 @@ function TabVenta() {
       // que la venta y el stock ya estén actualizados al pintar el catálogo.
       const confirmadas = await reconciliarSilencioso();
       if (confirmadas.length > 0) {
-        Swal.fire({
-          icon: "success",
-          title: confirmadas.length === 1 ? "Pago confirmado" : "Pagos confirmados",
-          text: confirmadas.length === 1
+        // Toast en vez de Swal.fire: un modal centrado con overlay que
+        // oscurece todo el panel era demasiado invasivo para algo que ocurre
+        // en segundo plano mientras el cajero puede estar a mitad de un cobro.
+        toast.success(
+          confirmadas.length === 1 ? "Pago confirmado" : "Pagos confirmados",
+          confirmadas.length === 1
             ? "Se registró una venta pagada en línea."
             : `Se registraron ${confirmadas.length} ventas pagadas en línea.`,
-          timer: 2600, showConfirmButton: false,
-          background: "var(--bg-card)", color: "var(--text-primary)",
-        });
+        );
       }
 
       const tasks = [getProductos({ activos: true })];
@@ -375,6 +391,7 @@ function TabVenta() {
 
   return (
     <>
+      <ToastPortal />
       <div style={{
         display: "flex", flex: 1, gap: 18,
         padding: isMobile ? "14px 16px 20px" : "16px 28px 20px",
