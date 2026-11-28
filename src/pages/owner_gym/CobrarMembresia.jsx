@@ -329,7 +329,7 @@ export default function CobrarMembresia() {
                       <div style={{ fontWeight: 700, fontSize: 13, color: "var(--text-primary)", marginBottom: 4 }}>{m.nombre}</div>
                       <div style={{ fontSize: 22, fontWeight: 800, color: "var(--accent)", marginBottom: 4 }}>{fmt(m.precio)}</div>
                       <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
-                        {m.duracion_meses === 1 ? "1 mes" : `${m.duracion_meses} meses`}
+                        {m.etiqueta_duracion || (m.duracion_meses === 1 ? "1 mes" : `${m.duracion_meses} meses`)}
                       </div>
                     </button>
                   );
@@ -494,7 +494,7 @@ export default function CobrarMembresia() {
                           ["Primer pago (membresía)", membresia ? fmt(membresia.precio) : "—"],
                         ]
                       : [["Monto", membresia ? fmt(membresia.precio) : "—"]]),
-                    ["Duración", membresia ? (membresia.duracion_meses === 1 ? "1 mes" : `${membresia.duracion_meses} meses`) : "—"],
+                    ["Duración", membresia ? (membresia.etiqueta_duracion || (membresia.duracion_meses === 1 ? "1 mes" : `${membresia.duracion_meses} meses`)) : "—"],
                     ["Método",   metodo],
                     ...(esTransferencia ? [["Referencia", referencia.trim() || "—"]] : []),
                     ...(fechaManual ? [["Fecha del pago", fechaPago || "—"]] : []),

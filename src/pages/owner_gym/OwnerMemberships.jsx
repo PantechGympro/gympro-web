@@ -12,6 +12,9 @@ import ListaCombo from "../../components/compartido/ListaCombo";
 const fmt = (n) =>
   new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(n ?? 0);
 
+// Unidad de duracion -> etiqueta del selector del formulario
+const ETIQUETA_UNIDAD = { meses: "meses", semanas: "semanas", dias: "días" };
+
 const SWAL_OPTS = () => {
   const s = getComputedStyle(document.documentElement);
   return {
@@ -86,6 +89,7 @@ function MembresiaModal({ initial, onClose, onSave }) {
     tipo:           initial?.tipo           ?? "estandar",
     precio:         initial?.precio         ?? "",
     duracion_meses: initial?.duracion_meses ?? 1,
+    unidad_duracion: initial?.unidad_duracion ?? "meses",
     // Beneficios que el dueño define y que se muestran en la tarjeta del plan
     beneficios:     initial?.beneficios     ?? [],
     // Vigencia de la promoción: al pasar esta fecha se desactiva sola
@@ -104,7 +108,7 @@ function MembresiaModal({ initial, onClose, onSave }) {
     setError("");
     if (!form.nombre.trim())                                            return setError("El nombre es requerido.");
     if (isNaN(parseFloat(form.precio)) || parseFloat(form.precio) < 0) return setError("Ingresa un precio válido.");
-    if (isNaN(parseInt(form.duracion_meses)) || parseInt(form.duracion_meses) < 1) return setError("La duración mínima es 1 mes.");
+    if (isNaN(parseInt(form.duracion_meses)) || parseInt(form.duracion_meses) < 1) return setError("La duración mínima es 1.");
 
     setSaving(true);
     try {
@@ -113,6 +117,7 @@ function MembresiaModal({ initial, onClose, onSave }) {
         tipo:           form.tipo,
         precio:         parseFloat(form.precio),
         duracion_meses: parseInt(form.duracion_meses),
+        unidad_duracion: form.unidad_duracion,
         beneficios:     (form.beneficios || []).map(b => String(b).trim()).filter(Boolean),
         es_combo:       !!form.es_combo,
         items_combo:    form.es_combo ? (form.items_combo || []).filter(i => i?.nombre?.trim()) : [],
@@ -182,8 +187,26 @@ function MembresiaModal({ initial, onClose, onSave }) {
               <input style={S.input} type="number" min="0" step="0.01" value={form.precio} onChange={set("precio")} placeholder="499.00" />
             </div>
             <div>
-              <label style={S.label}>Duración (meses)</label>
-              <input style={S.input} type="number" min="1" value={form.duracion_meses} onChange={set("duracion_meses")} />
+              <label style={S.label}>
+                Duración ({ETIQUETA_UNIDAD[form.unidad_duracion]})
+              </label>
+              <div style={{ display: "flex", gap: 8 }}>
+                <input
+                  style={{ ...S.input, flex: 1 }}
+                  type="number" min="1"
+                  value={form.duracion_meses}
+                  onChange={set("duracion_meses")}
+                />
+                <select
+                  style={{ ...S.input, flex: "0 0 112px" }}
+                  value={form.unidad_duracion}
+                  onChange={set("unidad_duracion")}
+                >
+                  <option value="meses">Meses</option>
+                  <option value="semanas">Semanas</option>
+                  <option value="dias">Días (visita)</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -446,8 +469,9 @@ export default function OwnerMemberships() {
                   fontSize: 11.5, color: "var(--text-secondary)", fontWeight: 600, marginBottom: 4,
                 }}>
                   <FiClock size={12} />
-                  {m.duracion_meses === 1 ? "1 mes" : `${m.duracion_meses} meses`}
-                  {m.duracion_meses > 1 && ` · ${fmt(m.precio / m.duracion_meses)}/mes`}
+                  {m.etiqueta_duracion || (m.duracion_meses === 1 ? "1 mes" : `${m.duracion_meses} meses`)}
+                  {(m.unidad_duracion ?? "meses") === "meses" && m.duracion_meses > 1 &&
+                    ` · ${fmt(m.precio / m.duracion_meses)}/mes`}
                 </div>
 
                 {/* Vigencia de la promoción */}
