@@ -484,7 +484,7 @@ export default function UserWorkoutLog() {
           </div>
 
           {resumen && (
-            <div style={S.resumen}>
+            <div className="grid-4col-responsive" style={S.resumen}>
               <div style={S.resItem}><strong>{resumen.total}</strong><span>Entrenamientos</span></div>
               <div style={S.resItem}><strong>{resumen.este_mes}</strong><span>Este mes</span></div>
               <div style={S.resItem}><strong>{Math.round(resumen.volumen_total)}</strong><span>kg volumen</span></div>
@@ -579,7 +579,7 @@ const S = {
   msgErr: { background: "rgba(239,68,68,.12)", color: "var(--danger)" },
   msgWarn: { background: "rgba(234,179,8,.12)", color: "var(--warning)" },
   saveBtn: { width: "100%", marginTop: 16, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, background: "var(--accent)", color: "#fff", border: "none", borderRadius: 10, padding: "12px 0", fontSize: 14, fontWeight: 700, cursor: "pointer" },
-  resumen: { display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8, marginBottom: 16 },
+  resumen: { display: "grid", gap: 8, marginBottom: 16 },
   resItem: { background: "var(--bg-input)", borderRadius: 10, padding: "12px 8px", textAlign: "center", display: "flex", flexDirection: "column", gap: 2 },
   wItem: { background: "var(--bg-input)", borderRadius: 10, padding: "12px 14px" },
 };

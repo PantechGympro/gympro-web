@@ -599,7 +599,7 @@ function DietaForm({ initial, onSave, onClose }) {
         <div style={{ display:"flex",flexDirection:"column",gap:10,marginBottom:20 }}>
           {comidas.map((c,ci) => (
             <div key={ci} style={{ background:"var(--bg-input)",borderRadius:10,padding:14 }}>
-              <div style={{ display:"grid",gridTemplateColumns:"1fr 80px 80px auto",gap:8,marginBottom:8 }}>
+              <div className="plan-comida-grid" style={{ display:"grid",gap:8,marginBottom:8 }}>
                 <input value={c.nombre} onChange={e=>setC(ci,"nombre",e.target.value)} placeholder="Desayuno"
                   style={{ padding:"7px 10px",background:"var(--bg-card)",border:"1px solid var(--border)",borderRadius:7,color:"var(--text-primary)",fontSize:13 }} />
                 <input value={c.hora} onChange={e=>setC(ci,"hora",e.target.value)} type="time"
