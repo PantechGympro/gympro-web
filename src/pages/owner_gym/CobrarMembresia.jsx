@@ -7,6 +7,7 @@
 import { useState, useEffect } from "react";
 import { getMiembros } from "../../api/miembros";
 import { getMembresias } from "../../api/membresias";
+import { getOwnerPerfil } from "../../api/owner_gym";
 import { registrarPago } from "../../api/pagos";
 import { useToast } from "../../hooks/useToast";
 import useMetodosPago from "../../hooks/useMetodosPago";
@@ -97,6 +98,10 @@ export default function CobrarMembresia() {
   const [fechaManual, setFechaManual] = useState(false);
   const [fechaPago,   setFechaPago]   = useState("");
   const [horaPago,    setHoraPago]    = useState("");
+  // Fix 4: el pago no puede fecharse antes de que la sucursal abriera (el
+  // backend ya lo valida -- esto solo evita que el staff elija una fecha
+  // invalida en el selector y descubra el error hasta enviar el formulario).
+  const [fechaApertura, setFechaApertura] = useState(null);
   // Cobro manual en el portal web: solo Efectivo o Transferencia. PayPal y
   // Mercado Pago exigen que el miembro pague con su propia cuenta, así que
   // ese cobro queda exclusivo de la app móvil (el miembro se autocobra ahí).
@@ -112,6 +117,7 @@ export default function CobrarMembresia() {
       // primeros 6 miembros (el per_page por defecto del roster paginado).
       getMiembros(1, false, "", 500).then(r => setMiembros(r.data?.miembros || [])),
       getMembresias().then(r => setMembresias(Array.isArray(r.data) ? r.data : [])),
+      getOwnerPerfil().then(r => setFechaApertura(r.data?.fecha_apertura || null)),
     ]).finally(() => setLoadingData(false));
   }, []);
 
@@ -131,7 +137,7 @@ export default function CobrarMembresia() {
   const canSubmit = (miembro || sinMiembro) && membresia && metodo &&
     (!esInscripcion || (costoInscripcion !== "" && costoInscripcionNum > 0)) &&
     (!esTransferencia || referencia.trim() !== "") &&
-    (!fechaManual || fechaPago !== "");
+    (!fechaManual || (fechaPago !== "" && (!fechaApertura || fechaPago >= fechaApertura)));
   const montoTotal = membresia
     ? Number(membresia.precio) + (esInscripcion && costoInscripcionNum > 0 ? costoInscripcionNum : 0)
     : 0;
@@ -452,9 +458,15 @@ export default function CobrarMembresia() {
                       type="date"
                       style={inputSt}
                       value={fechaPago}
+                      min={fechaApertura || undefined}
                       max={new Date().toISOString().slice(0, 10)}
                       onChange={e => setFechaPago(e.target.value)}
                     />
+                    {fechaApertura && fechaPago && fechaPago < fechaApertura && (
+                      <p style={{ fontSize: 11, color: "var(--danger)", marginTop: 6 }}>
+                        No puede ser anterior a la apertura de la sucursal ({new Date(fechaApertura + "T00:00").toLocaleDateString("es-MX")}).
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label style={labelSt}>Hora (opcional)</label>

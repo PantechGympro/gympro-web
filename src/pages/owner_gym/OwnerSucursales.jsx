@@ -18,7 +18,7 @@
 import { useEffect, useState, useCallback } from "react";
 import {
   FiMapPin, FiPlus, FiEdit2, FiHome, FiPhone, FiMail,
-  FiUser, FiShield, FiUsers, FiUserPlus, FiDollarSign, FiPercent,
+  FiUser, FiShield, FiUsers, FiUserPlus, FiDollarSign, FiPercent, FiCalendar,
 } from "react-icons/fi";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
@@ -162,7 +162,8 @@ function CapBar({ label, bloque }) {
 }
 
 // ── SucursalModal ─────────────────────────────────────────────────────────────
-const EMPTY_SUC = { nombre: "", email_contacto: "", telefono: "", tipo_gimnasio: "", heredar_cobro: true };
+const hoyISO = () => new Date().toISOString().slice(0, 10);
+const EMPTY_SUC = { nombre: "", email_contacto: "", telefono: "", tipo_gimnasio: "", fecha_apertura: hoyISO(), heredar_cobro: true };
 
 function SucursalModal({ open, onClose, onSave, initial, saving }) {
   const [form, setForm] = useState(EMPTY_SUC);
@@ -171,7 +172,7 @@ function SucursalModal({ open, onClose, onSave, initial, saving }) {
   useEffect(() => {
     if (!open) return;
     setForm(initial
-      ? { nombre: initial.nombre || "", email_contacto: initial.email_contacto || "", telefono: initial.telefono || "", tipo_gimnasio: initial.tipo_gimnasio || "", heredar_cobro: true }
+      ? { nombre: initial.nombre || "", email_contacto: initial.email_contacto || "", telefono: initial.telefono || "", tipo_gimnasio: initial.tipo_gimnasio || "", fecha_apertura: initial.fecha_apertura || hoyISO(), heredar_cobro: true }
       : EMPTY_SUC
     );
   }, [open, initial]);
@@ -223,6 +224,15 @@ function SucursalModal({ open, onClose, onSave, initial, saving }) {
               <select style={{ ...inputSt, padding: "9px 12px" }} value={form.tipo_gimnasio} onChange={set("tipo_gimnasio")}>
                 {GYM_TYPES_OPTIONS.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
               </select>
+            </Field>
+            <Field label="Fecha de apertura">
+              <IcoWrap icon={<FiCalendar size={14} />}>
+                <input style={inputSt} type="date" value={form.fecha_apertura} max={hoyISO()} onChange={set("fecha_apertura")} />
+              </IcoWrap>
+              <p style={{ fontSize: 11, color: C.t3, margin: "4px 0 0" }}>
+                Un pago no podrá registrarse con fecha anterior a esta. Si la
+                sucursal ya operaba antes de darla de alta aquí, ajústala.
+              </p>
             </Field>
             {!isEdit && (
               <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: C.t2, cursor: "pointer" }}>
@@ -639,6 +649,7 @@ export default function OwnerSucursales() {
       const payload = {
         nombre: form.nombre, email_contacto: form.email_contacto,
         telefono: form.telefono, tipo_gimnasio: form.tipo_gimnasio,
+        fecha_apertura: form.fecha_apertura,
       };
       if (sucEditing) {
         await editarSucursal(sucEditing.id, payload);
