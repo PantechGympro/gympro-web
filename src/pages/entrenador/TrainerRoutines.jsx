@@ -39,10 +39,15 @@ const ROUTINES_PER_PAGE = 9;
 const EX_PER_PAGE       = 12;
 const DIFFICULTIES = ["Principiante", "Intermedio", "Avanzado"];
 const DIAS_SEMANA  = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+// Mismo catálogo que usa la app móvil (FormularioEjercicio.tsx) y que el
+// mapa muscular 2D del Miembro (MuscleMap2D: Piernas/Pecho/Espalda/Hombros/
+// Brazos/Core, + Cardio y Full body sin región propia). Antes tenía una
+// lista más granular (Bíceps, Glúteos, Isquiotibiales...) que no coincidía
+// ni con móvil ni con las regiones del modelo 2D, así que un entrenador
+// podía registrar trabajo que nunca se reflejaba en el color del modelo ni
+// en los logros del cliente (Fix 6, retro de Miguel 28/nov).
 const GRUPOS_MUSCULARES = [
-  "Pecho", "Espalda", "Hombros", "Bíceps", "Tríceps",
-  "Abdomen", "Glúteos", "Cuádriceps", "Isquiotibiales",
-  "Pantorrillas", "Cuerpo completo", "Cardio",
+  "Pecho", "Espalda", "Piernas", "Hombros", "Brazos", "Core", "Cardio", "Full body",
 ];
 const TIPOS_EJERCICIO = ["Fuerza", "Cardio", "Flexibilidad", "Funcional", "Potencia"];
 
@@ -1027,7 +1032,11 @@ function ImportarIARoutinesTab({ clients, onImportDone, onSaveRoutine, onSaveExe
     >
     <div style={{ maxWidth: 780 }}>
 
-      {/* ── Estado Ollama ─────────────────────────────────────────────────── */}
+      {/* ── Estado del asistente de IA ───────────────────────────────────────
+          Antes exponía lenguaje técnico de infraestructura (nombre del motor
+          Ollama, comandos "docker compose exec/up") directo al Entrenador,
+          que no administra el servidor. Ahora solo comunica si puede usarlo
+          o no, en lenguaje llano (Fix 7, retro de Miguel 28/nov). */}
       {aiStatus && (
         <div style={{
           background: aiOk ? "rgba(16,185,129,.08)" : "rgba(239,68,68,.08)",
@@ -1037,11 +1046,11 @@ function ImportarIARoutinesTab({ clients, onImportDone, onSaveRoutine, onSaveExe
         }}>
           <div style={{ width: 8, height: 8, borderRadius: "50%", background: aiOk ? "var(--success)" : "var(--danger)", flexShrink: 0 }} />
           {aiOk ? (
-            <span><strong style={{ color: "var(--success)" }}>Ollama listo</strong> — modelo <code style={{ background: "rgba(0,0,0,.1)", padding: "1px 5px", borderRadius: 4 }}>{aiStatus.modelo}</code> activo</span>
+            <span><strong style={{ color: "var(--success)" }}>Asistente de IA listo</strong> — puedes extraer rutinas desde PDF o Excel</span>
           ) : aiStatus.disponible ? (
-            <span><strong style={{ color: "var(--danger)" }}>Modelo no descargado</strong> — ejecuta: <code style={{ background: "rgba(0,0,0,.1)", padding: "1px 5px", borderRadius: 4 }}>docker compose exec ollama ollama pull {aiStatus.modelo}</code></span>
+            <span><strong style={{ color: "var(--danger)" }}>Asistente de IA preparándose</strong> — inténtalo de nuevo en unos minutos, o contacta a soporte si continúa así</span>
           ) : (
-            <span><strong style={{ color: "var(--danger)" }}>Ollama no disponible</strong> — <code style={{ background: "rgba(0,0,0,.1)", padding: "1px 5px", borderRadius: 4 }}>docker compose up -d ollama</code></span>
+            <span><strong style={{ color: "var(--danger)" }}>Asistente de IA no disponible</strong> — puedes seguir creando tus rutinas manualmente mientras tanto</span>
           )}
         </div>
       )}
@@ -1146,7 +1155,7 @@ function ImportarIARoutinesTab({ clients, onImportDone, onSaveRoutine, onSaveExe
         <div style={{ background: "rgba(99,102,241,.08)", border: "1px solid rgba(99,102,241,.2)", borderRadius: 10, padding: "12px 16px", marginBottom: 18, display: "flex", gap: 10, alignItems: "flex-start" }}>
           <MdOutlineSmartToy size={18} style={{ color: "var(--accent)", flexShrink: 0, marginTop: 1 }} />
           <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.6 }}>
-            <strong style={{ color: "var(--text-primary)" }}>ETL con IA local (Ollama)</strong><br />
+            <strong style={{ color: "var(--text-primary)" }}>Importación automática con IA</strong><br />
             Sube el {mode === "trainer" ? "archivo de rutinas" : "historial de entrenamiento del cliente"} en PDF o Excel.
             El modelo extraerá automáticamente las rutinas, días de entrenamiento, ejercicios, series y repeticiones
             — sin enviar datos a servidores externos.
@@ -1181,7 +1190,7 @@ function ImportarIARoutinesTab({ clients, onImportDone, onSaveRoutine, onSaveExe
         <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 16 }}>
           <button className="btn-compact-primary" onClick={handleProcess}
             disabled={!file || submitting || !aiOk}
-            title={!aiOk ? "Ollama no disponible" : ""}
+            title={!aiOk ? "Asistente de IA no disponible" : ""}
           >
             {submitting
               ? <><FiLoader size={13} style={{ animation: "spin 1s linear infinite" }} /> Enviando...</>

@@ -52,6 +52,26 @@ function ProfileField({ icon: Icon, label, value, name, editing, onChange, type 
   );
 }
 
+// Fix 9: una certificación nace "pendiente" hasta que un Administrador o
+// Propietario la revisa desde el panel de Staff -- el propio entrenador no
+// puede aprobarla, así que aquí solo se MUESTRA el estado, de solo lectura.
+const ESTADO_CERT_STYLE = {
+  pendiente: { bg: "rgba(234,179,8,.14)", fg: "#eab308", label: "Pendiente de validación" },
+  aprobada:  { bg: "rgba(34,197,94,.14)", fg: "var(--success)", label: "Aprobada" },
+  rechazada: { bg: "rgba(239,68,68,.14)", fg: "var(--danger)", label: "Rechazada" },
+};
+function EstadoCertBadge({ estado }) {
+  const e = ESTADO_CERT_STYLE[estado] || ESTADO_CERT_STYLE.pendiente;
+  return (
+    <span style={{
+      display: "inline-flex", alignItems: "center", padding: "2px 9px", borderRadius: 999,
+      fontSize: 10.5, fontWeight: 700, background: e.bg, color: e.fg, flexShrink: 0, whiteSpace: "nowrap",
+    }}>
+      {e.label}
+    </span>
+  );
+}
+
 // --- Certifications editor ---
 function CertificationsField({ certs, editing, onChange }) {
   const fileRefs = useRef({});
@@ -93,7 +113,9 @@ function CertificationsField({ certs, editing, onChange }) {
           }}>
             <FiAward size={14} style={{ color: "var(--accent)", flexShrink: 0 }} />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 13, fontWeight: 600 }}>{c.nombre}</div>
+              <div style={{ fontSize: 13, fontWeight: 600, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                {c.nombre} <EstadoCertBadge estado={c.estado} />
+              </div>
               {(c.emisor || c.anio) && (
                 <div style={{ fontSize: 11, color: "var(--text-secondary)", marginTop: 2 }}>
                   {[c.emisor, c.anio].filter(Boolean).join(" · ")}
@@ -119,6 +141,9 @@ function CertificationsField({ certs, editing, onChange }) {
           background: "var(--bg-input)", border: "1px solid var(--border)",
           borderRadius: 10, padding: "12px 14px",
         }}>
+          {c.id && (
+            <div style={{ marginBottom: 8 }}><EstadoCertBadge estado={c.estado} /></div>
+          )}
           <div style={{ display: "grid", gridTemplateColumns: "2fr 1.4fr 0.8fr auto", gap: 8, marginBottom: 8 }}>
             <input className="input-compact" placeholder="Nombre de la certificacion"
               value={c.nombre} onChange={e => updateCert(i, "nombre", e.target.value)} />
@@ -170,6 +195,10 @@ function CertificationsField({ certs, editing, onChange }) {
 }
 
 // --- Main ---
+const VALID_FOTO_PREFIXES = ["data:image/jpeg;base64,", "data:image/png;base64,",
+                             "data:image/webp;base64,", "data:image/gif;base64,"];
+const LIMITE_FOTO = 2_800_000; // mismo tope que OwnerProfile.jsx / OwnerStaff.jsx
+
 export default function TrainerProfile() {
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData]   = useState({
@@ -177,6 +206,8 @@ export default function TrainerProfile() {
     specialization: "", experience: "", bio: "",
     certifications: [],
   });
+  const photoInputRef = useRef(null);
+  const [photoError, setPhotoError] = useState(null);
   const [stats, setStats] = useState({
     totalClients: 0, totalSessions: 0, totalEarnings: 0,
     avgRating: 0, yearsActive: 0, certifications: 0,
@@ -212,8 +243,6 @@ export default function TrainerProfile() {
         experience:     p.experience     || "",
         bio:            p.bio            || "",
         certifications: certs,
-        // Solo para mostrarla. No se edita desde aquí, pero hay que conservarla
-        // o el guardado la borraría al mandar el formulario sin este campo.
         photo:          p.photo          || null,
       });
 
@@ -235,6 +264,31 @@ export default function TrainerProfile() {
   };
 
   const handleChange = e => setFormData(f => ({ ...f, [e.target.name]: e.target.value }));
+
+  // Cambio de foto de perfil (Fix 8): antes el lápiz sobre el avatar no hacía
+  // nada -- no había onChange ni la web mandaba nunca este campo al backend.
+  // Mismo patrón de validación (prefijo data:image + límite de tamaño) que
+  // OwnerProfile.jsx usa para el logo del gimnasio.
+  const handlePhotoChange = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // permite volver a elegir el mismo archivo después
+    if (!file) return;
+    setPhotoError(null);
+    const lector = new FileReader();
+    lector.onload = () => {
+      const dataUrl = lector.result;
+      if (!VALID_FOTO_PREFIXES.some(p => dataUrl.startsWith(p))) {
+        setPhotoError("Formato no admitido -- usa JPG, PNG, WEBP o GIF");
+        return;
+      }
+      if (dataUrl.length > LIMITE_FOTO) {
+        setPhotoError("La imagen supera los 2 MB permitidos");
+        return;
+      }
+      setFormData(f => ({ ...f, photo: dataUrl }));
+    };
+    lector.readAsDataURL(file);
+  };
 
   const handleSave = async () => {
     try {
@@ -349,18 +403,32 @@ export default function TrainerProfile() {
               ) : (initials || <FiUser size={32} />)}
             </div>
             {isEditing && (
-              <div style={{
-                position: "absolute", bottom: 0, right: 0,
-                width: 26, height: 26, borderRadius: "50%",
-                background: "var(--accent)", color: "#fff", border: "2px solid var(--bg-card)",
-                display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer",
-              }}>
-                <FiEdit size={12} />
-              </div>
+              <>
+                <input
+                  ref={photoInputRef}
+                  type="file" accept="image/jpeg,image/png,image/webp,image/gif"
+                  style={{ display: "none" }}
+                  onChange={handlePhotoChange}
+                />
+                <div
+                  onClick={() => photoInputRef.current?.click()}
+                  title="Cambiar foto de perfil"
+                  style={{
+                    position: "absolute", bottom: 0, right: 0,
+                    width: 26, height: 26, borderRadius: "50%",
+                    background: "var(--accent)", color: "#fff", border: "2px solid var(--bg-card)",
+                    display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer",
+                  }}>
+                  <FiEdit size={12} />
+                </div>
+              </>
             )}
           </div>
 
           <div style={{ flex: 1, minWidth: 160 }}>
+            {isEditing && photoError && (
+              <div style={{ fontSize: 11.5, color: "var(--danger)", marginBottom: 4 }}>{photoError}</div>
+            )}
             <div style={{ fontSize: 20, fontWeight: 800, color: "var(--text-primary)", lineHeight: 1.2 }}>
               {formData.name || "—"}
             </div>
