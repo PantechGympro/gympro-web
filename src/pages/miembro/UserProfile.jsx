@@ -1,4 +1,5 @@
 import { mensajeAmigable } from "../../utils/errores";
+import { EVENTO_PERFIL_COMPLETITUD } from "../../components/compartido/PerfilCompletoBadge";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -167,6 +168,11 @@ export default function UserProfile() {
       if (!res.ok) throw new Error((await res.json()).error || "Error al guardar");
       setProfile(edited);
       setIsEditing(false);
+      // Fix 12 (2026-11-28): el indicador de completitud (badge flotante)
+      // vive aparte en Layout.jsx y antes solo se cargaba una vez al
+      // montar -- sin este evento, guardar objetivo/disponibilidad/unidad
+      // de medida aqui nunca se veia reflejado en el %.
+      window.dispatchEvent(new CustomEvent(EVENTO_PERFIL_COMPLETITUD));
       // Sync name/email to localStorage so Sidebar initials update immediately
       const u = JSON.parse(localStorage.getItem("user") || "{}");
       u.nombre = edited.nombre; u.email = edited.email;

@@ -73,6 +73,7 @@ const UserBodyProgress         = lazy(() => import("./pages/miembro/UserBodyProg
 const UserMealPlan             = lazy(() => import("./pages/miembro/UserMealPlan"));
 const UserHealth               = lazy(() => import("./pages/miembro/UserHealth"));
 const UserHealthUpdate         = lazy(() => import("./pages/miembro/UserHealthUpdate"));
+const UserMedicalUpdate        = lazy(() => import("./pages/miembro/UserMedicalUpdate"));
 const UserMembershipRenewal    = lazy(() => import("./pages/miembro/UserMembershipRenewal"));
 const UserWeightPrediction     = lazy(() => import("./pages/miembro/UserWeightPrediction"));
 const UserTraining             = lazy(() => import("./pages/miembro/UserTraining"));
@@ -209,6 +210,7 @@ function App() {
             <Route path="/user/recipes"      element={<MembresiaGate servicio="tu plan de nutrición"><UserMealPlan /></MembresiaGate>} />
             <Route path="/user/health"       element={<UserHealth />} />
             <Route path="/user-health-update" element={<UserHealthUpdate />} />
+            <Route path="/user-medical-update" element={<UserMedicalUpdate />} />
             <Route path="/user/payments"     element={<UserPayments />} />
             <Route path="/user/renew"        element={<UserMembershipRenewal />} />
             <Route path="/user/profile"      element={<UserProfile />} />
