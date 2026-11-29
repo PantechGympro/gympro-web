@@ -405,9 +405,16 @@ function VideoSlot({ video, onChange, exerciseId }) {
 /* ════════════════════════════════════════════
    SUBCOMPONENTE: Picker de ejercicios desde biblioteca
 ════════════════════════════════════════════ */
-function LibraryPicker({ exercises, onPick, onClose }) {
+function LibraryPicker({ exercises, muscleGroupFilter, onPick, onClose }) {
   const [search, setSearch] = useState("");
-  const filtered = exercises.filter(e =>
+  // Si el ejercicio ya tiene grupo muscular asignado, se arranca filtrado a
+  // ese grupo para no tener que buscarlo entre todo el catálogo; el
+  // entrenador puede quitar el filtro con "Ver todos" si lo necesita.
+  const [verTodos, setVerTodos] = useState(!muscleGroupFilter);
+  const porGrupo = (muscleGroupFilter && !verTodos)
+    ? exercises.filter(e => (e.grupo_muscular || "").trim().toLowerCase() === muscleGroupFilter.trim().toLowerCase())
+    : exercises;
+  const filtered = porGrupo.filter(e =>
     e.nombre.toLowerCase().includes(search.toLowerCase()) ||
     (e.grupo_muscular || "").toLowerCase().includes(search.toLowerCase())
   );
@@ -438,16 +445,30 @@ function LibraryPicker({ exercises, onPick, onClose }) {
           </button>
         </div>
 
-        <div className="input-dark-container with-icon" style={{ marginBottom: 12 }}>
+        <div className="input-dark-container with-icon" style={{ marginBottom: 8 }}>
           <FiSearch size={15} style={{ color: "var(--text-secondary)" }} />
           <input className="search-input" placeholder="Buscar ejercicio..."
             value={search} onChange={e => setSearch(e.target.value)} />
         </div>
 
+        {muscleGroupFilter && (
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+            <span style={{ fontSize: 11.5, color: "var(--text-secondary)" }}>
+              {verTodos ? "Mostrando todos los ejercicios" : `Mostrando solo: ${muscleGroupFilter}`}
+            </span>
+            <button onClick={() => setVerTodos(v => !v)}
+              style={{ background: "none", border: "none", color: "var(--accent)", fontSize: 11.5, fontWeight: 600, cursor: "pointer", padding: 0 }}>
+              {verTodos ? `Solo ${muscleGroupFilter}` : "Ver todos"}
+            </button>
+          </div>
+        )}
+
         <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6 }}>
           {filtered.length === 0 && (
             <p style={{ textAlign: "center", color: "var(--text-secondary)", padding: 20, fontSize: 13 }}>
-              Sin resultados
+              {muscleGroupFilter && !verTodos
+                ? <>Sin ejercicios de "{muscleGroupFilter}". <button onClick={() => setVerTodos(true)} style={{ background: "none", border: "none", color: "var(--accent)", fontWeight: 600, cursor: "pointer", padding: 0, font: "inherit" }}>Ver todos</button></>
+                : "Sin resultados"}
             </p>
           )}
           {filtered.map(ex => (
@@ -1642,7 +1663,12 @@ export default function TrainerRoutines() {
   });
 
   /* Añadir desde biblioteca */
-  const pickFromLibrary = (di, ei) => setShowLibraryPicker({ di, ei });
+  const pickFromLibrary = (di, ei) => setShowLibraryPicker({
+    di, ei,
+    // Si el ejercicio ya tiene un grupo muscular asignado, el picker abre
+    // filtrado a ese grupo (el entrenador puede "ver todos" desde ahí).
+    muscleGroup: formData.days[di]?.exercises[ei]?.muscleGroup || "",
+  });
 
   const handlePickExercise = (ex) => {
     const { di, ei } = showLibraryPicker;
@@ -2352,6 +2378,7 @@ export default function TrainerRoutines() {
             {showLibraryPicker && (
               <LibraryPicker
                 exercises={exercises}
+                muscleGroupFilter={showLibraryPicker.muscleGroup}
                 onPick={handlePickExercise}
                 onClose={() => setShowLibraryPicker(null)}
               />
