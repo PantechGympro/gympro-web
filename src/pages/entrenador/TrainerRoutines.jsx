@@ -24,6 +24,7 @@ import {
 } from "../../hooks/useRoutineImportJob";
 import { useFuncionesPlan } from "../../hooks/useFuncionesPlan";
 import BloqueoFuncionPlan from "../../components/compartido/BloqueoFuncionPlan";
+import { convertirListaPeso, equivalenciaPeso } from "../../utils/peso";
 import "../../css/CSSUnificado.css";
 
 /* ── Constantes ── */
@@ -63,9 +64,32 @@ const emptyRoutine = () => ({
 });
 
 const emptyDay = () => ({
+  // `muscleGroup` a nivel de día ya no se edita (un día puede trabajar 2+
+  // grupos musculares): se mantiene vacío solo por compatibilidad con
+  // datos antiguos y con el fallback del backend, que ya lo ignora cuando
+  // cada ejercicio trae el suyo.
   day: "Lunes", muscleGroup: "",
   exercises: [{ name: "", sets: "3", reps: "12", peso: "", muscleGroup: "", unidad: "kg", notes: "", imagenes: [] }],
 });
+
+/** Resumen de solo lectura: grupos musculares distintos entre los ejercicios
+ *  de un día, en el orden en que aparecen (p. ej. "Pecho, Hombros"). */
+const diaGruposResumen = (day) => {
+  const vistos = [];
+  (day.exercises || []).forEach((ex) => {
+    if (ex.muscleGroup && !vistos.includes(ex.muscleGroup)) vistos.push(ex.muscleGroup);
+  });
+  return vistos.join(", ");
+};
+
+/** Placeholder del campo Peso: sugiere una lista con un valor por serie
+ *  cuando el ejercicio tiene más de una serie definida. */
+const pesoPlaceholder = (sets) => {
+  const n = Math.max(1, parseInt(sets, 10) || 1);
+  if (n <= 1) return "Peso";
+  const ejemplo = Array.from({ length: Math.min(n, 3) }, (_, i) => 60 + i * 5).join(",");
+  return n > 3 ? `Peso (ej. ${ejemplo},…)` : `Peso (ej. ${ejemplo})`;
+};
 
 /* ── Caché de blob-URLs de video (vive mientras la pestaña esté abierta) ── */
 const videoCache = new Map(); // cacheKey → blobURL
@@ -1591,10 +1615,14 @@ export default function TrainerRoutines() {
 
   const addExercise = (di) => setFormData(f => {
     const days = [...f.days];
+    const prevEx = days[di].exercises[days[di].exercises.length - 1];
+    // El grupo muscular se define por ejercicio (un día puede trabajar varios
+    // grupos). Por comodidad, un ejercicio nuevo hereda el grupo del anterior
+    // en el mismo día — se puede cambiar libremente desde su propio selector.
     days[di] = {
       ...days[di],
       exercises: [...days[di].exercises,
-        { name: "", sets: "3", reps: "12", peso: "", muscleGroup: days[di].muscleGroup || "", unidad: "kg", notes: "", imagenes: [] }],
+        { name: "", sets: "3", reps: "12", peso: "", muscleGroup: prevEx?.muscleGroup || "", unidad: prevEx?.unidad || "kg", notes: "", imagenes: [] }],
     };
     return { ...f, days };
   });
@@ -1621,6 +1649,10 @@ export default function TrainerRoutines() {
     updateExercise(di, ei, "name",  ex.nombre);
     if (ex.series)      updateExercise(di, ei, "sets", String(ex.series));
     if (ex.repeticiones) updateExercise(di, ei, "reps", ex.repeticiones);
+    // El catálogo de ejercicios ya trae su propio grupo muscular: se usa
+    // como punto de partida del ejercicio dentro de la rutina (el
+    // entrenador puede cambiarlo si lo necesita para este caso puntual).
+    if (ex.grupo_muscular) updateExercise(di, ei, "muscleGroup", ex.grupo_muscular);
     setShowLibraryPicker(null);
   };
 
@@ -2002,7 +2034,10 @@ export default function TrainerRoutines() {
                       selectedRoutine.exerciseList.forEach((ex, idx) => {
                         const clave = ex.day || "Sin día";
                         let g = grupos.find(x => x.day === clave);
-                        if (!g) { g = { day: clave, muscleGroup: ex.muscleGroup || "", items: [] }; grupos.push(g); }
+                        if (!g) { g = { day: clave, muscleGroups: [], items: [] }; grupos.push(g); }
+                        // Un día puede trabajar 2+ grupos musculares: se acumulan los
+                        // distintos (uno por ejercicio), no solo el del primero.
+                        if (ex.muscleGroup && !g.muscleGroups.includes(ex.muscleGroup)) g.muscleGroups.push(ex.muscleGroup);
                         g.items.push({ ...ex, _idx: idx });
                       });
                       return (
@@ -2010,7 +2045,7 @@ export default function TrainerRoutines() {
                           {grupos.map((g, gi) => (
                             <div key={gi}>
                               <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent)", textTransform: "uppercase", letterSpacing: ".05em", marginBottom: 8 }}>
-                                {g.day}{g.muscleGroup ? ` — ${g.muscleGroup}` : ""}
+                                {g.day}{g.muscleGroups.length ? ` — ${g.muscleGroups.join(", ")}` : ""}
                               </div>
                               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                                 {g.items.map((ex) => (
@@ -2027,7 +2062,7 @@ export default function TrainerRoutines() {
                                       <div style={{ flex: 1 }}>
                                         <div style={{ fontSize: 13, fontWeight: 500 }}>{ex.name}</div>
                                         <div style={{ fontSize: 11, color: "var(--text-secondary)", marginTop: 2 }}>
-                                          {ex.sets} · {ex.peso ? `${ex.peso} kg` : "Peso libre"}
+                                          {ex.sets} · {ex.peso ? `${ex.peso} ${ex.unidad || "kg"}` : "Peso libre"}
                                         </div>
                                       </div>
                                       <motion.button
@@ -2182,10 +2217,15 @@ export default function TrainerRoutines() {
                               onClick={e => e.stopPropagation()}>
                               {DIAS_SEMANA.map(d => <option key={d}>{d}</option>)}
                             </select>
-                            <input className="input-compact" style={{ flex: 2 }}
-                              placeholder="Grupo muscular" value={day.muscleGroup}
-                              onChange={e => updateDay(di, "muscleGroup", e.target.value)}
-                              onClick={e => e.stopPropagation()} />
+                            {/* El grupo muscular ya no se define por día (un día puede
+                                trabajar 2+ grupos): se elige por ejercicio, más abajo. Aquí
+                                solo se resume, de forma informativa, lo ya registrado. */}
+                            <span style={{
+                              flex: 2, fontSize: 11, color: "var(--text-secondary)",
+                              overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+                            }} title="Grupos musculares trabajados este día (según sus ejercicios)">
+                              {diaGruposResumen(day) || "Sin grupo asignado"}
+                            </span>
                             <span style={{ color: "var(--text-secondary)", fontSize: 11, flexShrink: 0 }}>
                               {day.exercises.length} ej.
                             </span>
@@ -2232,7 +2272,8 @@ export default function TrainerRoutines() {
                                       value={ex.sets} onChange={e => updateExercise(di, ei, "sets", e.target.value)} />
                                     <input className="input-compact" placeholder="12 o 7,7,7" title="Repeticiones. Para drop-set/pirámide separa con coma: 7,7,7"
                                       value={ex.reps} onChange={e => updateExercise(di, ei, "reps", e.target.value)} />
-                                    <input className="input-compact" placeholder="Peso" title="Peso (opcional). Puedes poner varios: 10,20,30"
+                                    <input className="input-compact" placeholder={pesoPlaceholder(ex.sets)}
+                                      title="Peso (opcional). Un valor para todas las series o uno por serie separado por coma, p. ej. 60,65,70"
                                       value={ex.peso} onChange={e => updateExercise(di, ei, "peso", e.target.value)} />
                                     {/* Icono de biblioteca desplazado — ya integrado en el nombre */}
                                     <div style={{ width: 28 }} />
@@ -2243,20 +2284,35 @@ export default function TrainerRoutines() {
                                     </motion.button>
                                   </div>
 
-                                  {/* Segunda fila: grupo muscular del ejercicio + unidad de peso */}
-                                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8 }}>
+                                  {/* Segunda fila: grupo muscular por ejercicio (ya no por día)
+                                      + conversor y unidad de peso */}
+                                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
                                     <span style={{ fontSize: 11, color: "var(--text-secondary)", flexShrink: 0 }}>Grupo:</span>
                                     <select className="input-compact" style={{ flex: 1, maxWidth: 200 }}
-                                      value={ex.muscleGroup || day.muscleGroup || ""}
+                                      value={ex.muscleGroup || ""}
                                       onChange={e => updateExercise(di, ei, "muscleGroup", e.target.value)}>
-                                      <option value="">Igual que el día</option>
+                                      <option value="">Seleccionar grupo…</option>
                                       {GRUPOS_MUSCULARES.map(g => <option key={g} value={g}>{g}</option>)}
                                     </select>
-                                    <button type="button" onClick={() => updateExercise(di, ei, "unidad", (ex.unidad === "lb" ? "kg" : "lb"))}
-                                      title="Cambiar unidad de peso (kg / lb)"
+                                    <button type="button"
+                                      onClick={() => {
+                                        const nuevaUnidad = ex.unidad === "lb" ? "kg" : "lb";
+                                        // El toggle no solo cambia la etiqueta: convierte el/los
+                                        // valor(es) de peso ya cargados a la nueva unidad, para
+                                        // que el número siga representando la misma carga real.
+                                        updateExercise(di, ei, "peso", convertirListaPeso(ex.peso, ex.unidad || "kg", nuevaUnidad));
+                                        updateExercise(di, ei, "unidad", nuevaUnidad);
+                                      }}
+                                      title="Convertir el peso cargado entre kg y lb"
                                       style={{ padding: "5px 12px", background: "var(--bg-input)", border: "1px solid var(--border)", borderRadius: 6, color: "var(--accent)", fontSize: 12, fontWeight: 700, cursor: "pointer", flexShrink: 0 }}>
                                       {ex.unidad || "kg"}
                                     </button>
+                                    {ex.peso && (
+                                      <span style={{ fontSize: 11, color: "var(--text-secondary)", flexShrink: 0 }}
+                                        title="Equivalencia aproximada en la otra unidad">
+                                        ≈ {equivalenciaPeso(ex.peso, ex.unidad || "kg")} {ex.unidad === "lb" ? "kg" : "lb"}
+                                      </span>
+                                    )}
                                   </div>
                                 </div>
                               ))}

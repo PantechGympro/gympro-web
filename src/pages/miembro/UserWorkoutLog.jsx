@@ -21,16 +21,20 @@ import {
   getUserRoutines, getAssignedRoutines, completeWorkout, getWorkouts,
 } from "../../api/workouts";
 import { useNavigate } from "react-router-dom";
+import { convertirPeso, repartirPorSerie } from "../../utils/peso";
 import "../../css/CSSUnificado.css";
 
 const emptySerie = () => ({ repeticiones: "", peso: "" });
 
 // Construye las series editables a partir de un ejercicio de la rutina.
+// El entrenador puede definir reps/peso distintos por serie con una lista
+// separada por comas (p. ej. "10,8,6" o "60,65,70" para pirámides/drop-sets);
+// aquí se reparte esa lista una por serie en vez de repetir el texto completo.
 function seriesFrom(ej) {
   const n = Math.min(10, Math.max(1, parseInt(ej.series, 10) || 3));
-  const reps = ej.reps ? String(ej.reps) : "";
-  const peso = ej.peso ? String(ej.peso) : "";
-  return Array.from({ length: n }, () => ({ repeticiones: reps, peso }));
+  const reps = repartirPorSerie(ej.reps, n);
+  const peso = repartirPorSerie(ej.peso, n);
+  return Array.from({ length: n }, (_, i) => ({ repeticiones: reps[i], peso: peso[i] }));
 }
 
 // ── Auto-detección del día por la fecha de hoy ──────────────────────────────
@@ -204,8 +208,17 @@ export default function UserWorkoutLog() {
   const removeSerie = (i, si) => setExercises(xs => xs.map((x, idx) => idx === i ? { ...x, series: x.series.length > 1 ? x.series.filter((_, k) => k !== si) : x.series } : x));
   const setSerie = (i, si, field, v) => setExercises(xs => xs.map((x, idx) =>
     idx === i ? { ...x, series: x.series.map((s, k) => k === si ? { ...s, [field]: v } : s) } : x));
-  const toggleUnit = (i) => setExercises(xs => xs.map((x, idx) =>
-    idx === i ? { ...x, unidad: (x.unidad === "lb" ? "kg" : "lb") } : x));
+  const toggleUnit = (i) => setExercises(xs => xs.map((x, idx) => {
+    if (idx !== i) return x;
+    const nuevaUnidad = x.unidad === "lb" ? "kg" : "lb";
+    // Convierte el peso ya capturado en cada serie, no solo la etiqueta,
+    // para que el número siga representando la misma carga real.
+    const series = x.series.map(s => ({
+      ...s,
+      peso: s.peso === "" ? s.peso : String(convertirPeso(s.peso, x.unidad || "kg", nuevaUnidad)),
+    }));
+    return { ...x, unidad: nuevaUnidad, series };
+  }));
 
   const totalVolumen = exercises.reduce((acc, ex) =>
     acc + ex.series.reduce((a, s) => a + setVolumen(s, ex.unidad), 0), 0);
@@ -382,9 +395,6 @@ export default function UserWorkoutLog() {
                         </div>
                       ));
                     })()}
-                    <p style={{ fontSize: 11, color: "var(--text-secondary)", margin: "2px 2px 0", lineHeight: 1.5 }}>
-                      Tip: en repeticiones o peso puedes registrar varios valores separados por coma (ej. 7,7,7 y 10,20,30) para drop-sets o pirámides.
-                    </p>
                   </div>
                 )
               )}
