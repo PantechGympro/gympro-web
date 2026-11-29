@@ -24,7 +24,10 @@ import {
 } from "../../hooks/useRoutineImportJob";
 import { useFuncionesPlan } from "../../hooks/useFuncionesPlan";
 import BloqueoFuncionPlan from "../../components/compartido/BloqueoFuncionPlan";
-import { convertirListaPeso, equivalenciaPeso } from "../../utils/peso";
+import {
+  convertirListaPeso, convertirPeso, equivalenciaPeso, pesoTotalLista,
+  pesoBarraPorDefecto, MODO_CARGA_POR_LADO, MODO_CARGA_TOTAL,
+} from "../../utils/peso";
 import "../../css/CSSUnificado.css";
 
 /* ── Constantes ── */
@@ -69,7 +72,13 @@ const emptyDay = () => ({
   // datos antiguos y con el fallback del backend, que ya lo ignora cuando
   // cada ejercicio trae el suyo.
   day: "Lunes", muscleGroup: "",
-  exercises: [{ name: "", sets: "3", reps: "12", peso: "", muscleGroup: "", unidad: "kg", notes: "", imagenes: [] }],
+  exercises: [{
+    name: "", sets: "3", reps: "12", peso: "", muscleGroup: "", unidad: "kg",
+    // modoCarga: "total" (el peso ya es lo que se levanta) o "por_lado"
+    // (lo cargado a cada lado de una barra; el total real suma la barra).
+    modoCarga: MODO_CARGA_TOTAL, pesoBarra: "",
+    notes: "", imagenes: [],
+  }],
 });
 
 /** Resumen de solo lectura: grupos musculares distintos entre los ejercicios
@@ -89,6 +98,19 @@ const pesoPlaceholder = (sets) => {
   if (n <= 1) return "Peso";
   const ejemplo = Array.from({ length: Math.min(n, 3) }, (_, i) => 60 + i * 5).join(",");
   return n > 3 ? `Peso (ej. ${ejemplo},…)` : `Peso (ej. ${ejemplo})`;
+};
+
+/** Texto de peso para vistas de solo lectura: aclara "por lado" y, en ese
+ *  caso, muestra también el total real (2× + barra) para no dejar la
+ *  misma ambigüedad que el campo libre. */
+const pesoDetalleTexto = (ex) => {
+  if (!ex.peso) return "Peso libre";
+  const unidad = ex.unidad || "kg";
+  if (ex.modoCarga === MODO_CARGA_POR_LADO) {
+    const total = pesoTotalLista(ex.peso, ex.modoCarga, ex.pesoBarra, unidad);
+    return `${ex.peso} ${unidad} por lado (total ${total} ${unidad})`;
+  }
+  return `${ex.peso} ${unidad}`;
 };
 
 /* ── Caché de blob-URLs de video (vive mientras la pestaña esté abierta) ── */
@@ -1643,7 +1665,12 @@ export default function TrainerRoutines() {
     days[di] = {
       ...days[di],
       exercises: [...days[di].exercises,
-        { name: "", sets: "3", reps: "12", peso: "", muscleGroup: prevEx?.muscleGroup || "", unidad: prevEx?.unidad || "kg", notes: "", imagenes: [] }],
+        {
+          name: "", sets: "3", reps: "12", peso: "",
+          muscleGroup: prevEx?.muscleGroup || "", unidad: prevEx?.unidad || "kg",
+          modoCarga: prevEx?.modoCarga || MODO_CARGA_TOTAL, pesoBarra: prevEx?.pesoBarra || "",
+          notes: "", imagenes: [],
+        }],
     };
     return { ...f, days };
   });
@@ -2088,7 +2115,7 @@ export default function TrainerRoutines() {
                                       <div style={{ flex: 1 }}>
                                         <div style={{ fontSize: 13, fontWeight: 500 }}>{ex.name}</div>
                                         <div style={{ fontSize: 11, color: "var(--text-secondary)", marginTop: 2 }}>
-                                          {ex.sets} · {ex.peso ? `${ex.peso} ${ex.unidad || "kg"}` : "Peso libre"}
+                                          {ex.sets} · {pesoDetalleTexto(ex)}
                                         </div>
                                       </div>
                                       <motion.button
@@ -2324,19 +2351,37 @@ export default function TrainerRoutines() {
                                       onClick={() => {
                                         const nuevaUnidad = ex.unidad === "lb" ? "kg" : "lb";
                                         // El toggle no solo cambia la etiqueta: convierte el/los
-                                        // valor(es) de peso ya cargados a la nueva unidad, para
-                                        // que el número siga representando la misma carga real.
+                                        // valor(es) de peso (y el de la barra, si se puso uno
+                                        // explícito) a la nueva unidad, para que el número siga
+                                        // representando la misma carga real.
                                         updateExercise(di, ei, "peso", convertirListaPeso(ex.peso, ex.unidad || "kg", nuevaUnidad));
+                                        if (ex.pesoBarra) updateExercise(di, ei, "pesoBarra", String(convertirPeso(ex.pesoBarra, ex.unidad || "kg", nuevaUnidad)));
                                         updateExercise(di, ei, "unidad", nuevaUnidad);
                                       }}
                                       title="Convertir el peso cargado entre kg y lb"
                                       style={{ padding: "5px 12px", background: "var(--bg-input)", border: "1px solid var(--border)", borderRadius: 6, color: "var(--accent)", fontSize: 12, fontWeight: 700, cursor: "pointer", flexShrink: 0 }}>
                                       {ex.unidad || "kg"}
                                     </button>
+                                    <button type="button"
+                                      onClick={() => updateExercise(di, ei, "modoCarga", ex.modoCarga === MODO_CARGA_POR_LADO ? MODO_CARGA_TOTAL : MODO_CARGA_POR_LADO)}
+                                      title="¿El peso anotado es el total, o lo que se carga de cada lado de una barra?"
+                                      style={{ padding: "5px 10px", background: "var(--bg-input)", border: "1px solid var(--border)", borderRadius: 6, color: "var(--text-secondary)", fontSize: 11, fontWeight: 600, cursor: "pointer", flexShrink: 0 }}>
+                                      {ex.modoCarga === MODO_CARGA_POR_LADO ? "Por lado" : "Total"}
+                                    </button>
+                                    {ex.modoCarga === MODO_CARGA_POR_LADO && (
+                                      <input className="input-compact" style={{ width: 72, flexShrink: 0 }}
+                                        type="text" inputMode="decimal"
+                                        placeholder={`Barra (${pesoBarraPorDefecto(ex.unidad)})`}
+                                        title="Peso de la barra (vacío = usa el estándar según la unidad)"
+                                        value={ex.pesoBarra || ""}
+                                        onChange={e => updateExercise(di, ei, "pesoBarra", e.target.value)} />
+                                    )}
                                     {ex.peso && (
                                       <span style={{ fontSize: 11, color: "var(--text-secondary)", flexShrink: 0 }}
-                                        title="Equivalencia aproximada en la otra unidad">
-                                        ≈ {equivalenciaPeso(ex.peso, ex.unidad || "kg")} {ex.unidad === "lb" ? "kg" : "lb"}
+                                        title={ex.modoCarga === MODO_CARGA_POR_LADO ? "Peso total real (2× lo cargado por lado + la barra)" : "Equivalencia aproximada en la otra unidad"}>
+                                        {ex.modoCarga === MODO_CARGA_POR_LADO
+                                          ? `Total: ${pesoTotalLista(ex.peso, ex.modoCarga, ex.pesoBarra, ex.unidad)} ${ex.unidad || "kg"}`
+                                          : `≈ ${equivalenciaPeso(ex.peso, ex.unidad || "kg")} ${ex.unidad === "lb" ? "kg" : "lb"}`}
                                       </span>
                                     )}
                                   </div>

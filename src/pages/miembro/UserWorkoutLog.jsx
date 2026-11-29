@@ -21,7 +21,7 @@ import {
   getUserRoutines, getAssignedRoutines, completeWorkout, getWorkouts,
 } from "../../api/workouts";
 import { useNavigate } from "react-router-dom";
-import { convertirPeso, repartirPorSerie } from "../../utils/peso";
+import { convertirPeso, repartirPorSerie, pesoTotalLista } from "../../utils/peso";
 import "../../css/CSSUnificado.css";
 
 const emptySerie = () => ({ repeticiones: "", peso: "" });
@@ -57,6 +57,10 @@ const exercisesFromDay = (day) =>
     nombre: e.nombre,
     grupo: e.grupo || day?.grupo || "",
     unidad: e.unidad || "kg",
+    // modoCarga/pesoBarra: si el peso que define el ejercicio es el total o
+    // solo lo cargado de cada lado de una barra (ver utils/peso.js).
+    modoCarga: e.modoCarga || "total",
+    pesoBarra: e.pesoBarra || "",
     series: seriesFrom(e),
   }));
 
@@ -82,8 +86,13 @@ const LB_A_KG = 0.453592;
 const nums = (v) => String(v ?? "").replace(/;/g, ",").split(",")
   .map(p => { const m = p.match(/-?\d*\.?\d+/); return m ? parseFloat(m[0]) : null; })
   .filter(n => n != null && !isNaN(n));
-const setVolumen = (s, unidad) => {
-  const r = nums(s.repeticiones), p = nums(s.peso).map(x => x * (String(unidad).toLowerCase().startsWith("lb") ? LB_A_KG : 1));
+const setVolumen = (s, ex) => {
+  const unidad = ex?.unidad || "kg";
+  // El volumen se calcula sobre el peso TOTAL real, no sobre lo anotado: si
+  // el ejercicio es "por lado", una serie de "20" en realidad carga 20×2 +
+  // la barra, y contarla como 20 subestimaría el volumen/calorías bastante.
+  const pesoTotal = pesoTotalLista(s.peso, ex?.modoCarga, ex?.pesoBarra, unidad);
+  const r = nums(s.repeticiones), p = nums(pesoTotal).map(x => x * (String(unidad).toLowerCase().startsWith("lb") ? LB_A_KG : 1));
   if (!r.length || !p.length) return 0;
   if (r.length === p.length) return r.reduce((a, x, i) => a + x * p[i], 0);
   return r.reduce((a, x) => a + x, 0) * (p.reduce((a, x) => a + x, 0) / p.length);
@@ -211,17 +220,18 @@ export default function UserWorkoutLog() {
   const toggleUnit = (i) => setExercises(xs => xs.map((x, idx) => {
     if (idx !== i) return x;
     const nuevaUnidad = x.unidad === "lb" ? "kg" : "lb";
-    // Convierte el peso ya capturado en cada serie, no solo la etiqueta,
-    // para que el número siga representando la misma carga real.
+    // Convierte el peso ya capturado en cada serie (y el de la barra, si
+    // hay uno explícito) para que el número siga representando lo mismo.
     const series = x.series.map(s => ({
       ...s,
       peso: s.peso === "" ? s.peso : String(convertirPeso(s.peso, x.unidad || "kg", nuevaUnidad)),
     }));
-    return { ...x, unidad: nuevaUnidad, series };
+    const pesoBarra = x.pesoBarra ? String(convertirPeso(x.pesoBarra, x.unidad || "kg", nuevaUnidad)) : x.pesoBarra;
+    return { ...x, unidad: nuevaUnidad, series, pesoBarra };
   }));
 
   const totalVolumen = exercises.reduce((acc, ex) =>
-    acc + ex.series.reduce((a, s) => a + setVolumen(s, ex.unidad), 0), 0);
+    acc + ex.series.reduce((a, s) => a + setVolumen(s, ex), 0), 0);
 
   const save = async () => {
     if (!selectedRoutine || !selectedDay) { setMsg({ type: "warn", text: "Selecciona una rutina y un día." }); return; }
@@ -230,6 +240,10 @@ export default function UserWorkoutLog() {
         nombre: ex.nombre,
         grupo: ex.grupo || undefined,
         unidad: ex.unidad || "kg",
+        // El backend necesita esto para calcular el volumen real (si el
+        // peso es "por lado", el total real suma la barra) — ver utils/peso.js.
+        modoCarga: ex.modoCarga || "total",
+        pesoBarra: ex.pesoBarra || "",
         series: ex.series
           .filter(s => (s.repeticiones ?? "") !== "" || (s.peso ?? "") !== "")
           .map(s => ({ repeticiones: String(s.repeticiones ?? ""), peso: String(s.peso ?? ""), unidad: ex.unidad || "kg" })),
@@ -375,7 +389,7 @@ export default function UserWorkoutLog() {
                                 <div style={S.serieHead}>
                                   <span style={{ width: 28 }}>#</span>
                                   <span style={{ flex: 1 }}>Repeticiones</span>
-                                  <span style={{ flex: 1 }}>Peso ({ex.unidad || "kg"})</span>
+                                  <span style={{ flex: 1 }}>Peso ({ex.unidad || "kg"}{ex.modoCarga === "por_lado" ? ", por lado" : ""})</span>
                                   <span style={{ width: 30 }} />
                                 </div>
                                 {ex.series.map((s, si) => (
@@ -388,6 +402,11 @@ export default function UserWorkoutLog() {
                                     <button style={S.iconGhost} onClick={() => removeSerie(i, si)} title="Quitar serie"><FiTrash2 size={13} /></button>
                                   </div>
                                 ))}
+                                {ex.modoCarga === "por_lado" && ex.series.some(s => s.peso) && (
+                                  <p style={{ fontSize: 11, color: "var(--text-secondary)", margin: "2px 2px 6px" }}>
+                                    Total real por serie (2× + barra): {ex.series.map(s => s.peso ? pesoTotalLista(s.peso, ex.modoCarga, ex.pesoBarra, ex.unidad) : "—").join(", ")} {ex.unidad || "kg"}
+                                  </p>
+                                )}
                                 <button style={S.addSerie} onClick={() => addSerie(i)}><FiPlus size={13} /> Agregar serie</button>
                               </div>
                             ))}
