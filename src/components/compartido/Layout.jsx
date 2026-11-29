@@ -100,6 +100,7 @@ export const ROUTE_MAP = {
     "/user/pos":          "pos",
     "/user/prediction":   "prediction",
     "/user/training":     "training-hub",
+    "/user-medical-update": "medical",
   },
   superadmin: {
     "/superadmin":                 "sa-dashboard",
@@ -187,6 +188,7 @@ export const NAV_MAP = {
     pos:            "/user/pos",
     prediction:     "/user/prediction",
     "training-hub": "/user/training",
+    medical:        "/user-medical-update",
   },
   superadmin: {
     "sa-dashboard":    "/superadmin",

@@ -12,7 +12,7 @@ import {
   FiShoppingCart, FiCpu, FiPieChart, FiChevronDown,
   FiChevronLeft, FiChevronRight, FiGlobe, FiPackage, FiServer,
   FiMoreHorizontal, FiHelpCircle, FiMapPin, FiSearch, FiBriefcase, FiImage,
-  FiMenu, FiX, FiClock, FiCheckCircle,
+  FiMenu, FiX, FiClock, FiCheckCircle, FiHeart,
 } from "react-icons/fi";
 import { GiMuscleUp, GiMeal } from "react-icons/gi";
 // HU-45: para ocultar "Sucursales" a Administrador -- comparte el panel
@@ -110,6 +110,7 @@ export const MENUS = {
         { id: "training-hub", label: "Entrenamiento Personal", icon: <GiMuscleUp />   },
         { id: "workout-log",  label: "Registrar Entreno",      icon: <FiActivity />   },
         { id: "progress",     label: "Progreso Físico",        icon: <FiTrendingUp /> },
+        { id: "medical",      label: "Información Médica",     icon: <FiHeart />      },
         { id: "prediction",   label: "Mi Predicción",          icon: <FiCpu />        },
       ],
     },
