@@ -1497,7 +1497,7 @@ export default function UserTraining() {
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <GiMuscleUp size={20} color="var(--accent)" />
           <div>
-            <h1 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "var(--text-primary)" }}>Entrenamiento</h1>
+            <h1 className="page-title" style={{ margin: 0, fontWeight: 700, color: "var(--text-primary)" }}>Entrenamiento</h1>
             <p style={{ margin: 0, fontSize: 11, color: "var(--text-secondary)" }}>
               {tab === "rutinas"    && "Tus rutinas propias y las asignadas por tu entrenador"}
               {tab === "entrenador" && "Entrenamiento personal y chat con tu entrenador"}
