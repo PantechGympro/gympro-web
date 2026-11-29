@@ -162,9 +162,18 @@ export default function UserHealthUpdate({ asModal = false, onClose, onSaved } =
       };
 
       // Agregar medidas solo si tienen valor
+      // Fix 13 (2026-11-28): este arreglo listaba 'pantorrilla' (una clave
+      // que formData nunca tiene -- el estado solo guarda
+      // pantorrillaDerecha/pantorrillaIzquierda, ver arriba) en vez de los
+      // dos campos reales, asi que 'if (formData[medida])' nunca era
+      // verdadero para pantorrilla y esas dos medidas jamas llegaban al
+      // backend aunque el usuario las capturara. validateForm() ya tenia
+      // la lista correcta (pantorrillaDerecha/pantorrillaIzquierda); aqui
+      // solo faltaba igualarla.
       const medidasOpcionales = [
         'pecho', 'cintura', 'cadera', 'brazoDerecho', 
-        'brazoIzquierdo', 'musloDerecho', 'musloIzquierdo', 'pantorrilla'
+        'brazoIzquierdo', 'musloDerecho', 'musloIzquierdo',
+        'pantorrillaDerecha', 'pantorrillaIzquierda'
       ];
 
       medidasOpcionales.forEach(medida => {
