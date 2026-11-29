@@ -76,8 +76,14 @@ const filterBtnSt = (active) => ({
 });
 
 /* ── StockAlertBar ───────────────────────── */
+// Pedido del dueño: con muchos productos marcados, el detalle expandido
+// (una fila de chips por producto) crecía sin límite y empujaba el
+// catálogo cada vez más abajo. Ahora: colapsada por defecto (el resumen de
+// la cabecera ya dice cuántos hay) y, al expandirla, el detalle vive en un
+// contenedor de alto fijo con scroll propio -- nunca empuja el catálogo,
+// sin importar cuántos productos estén marcados.
 function StockAlertBar({ productos }) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
 
   const sinStock  = productos.filter(p => p.activo && p.stock === 0);
   const stockBajo = productos.filter(p => p.activo && p.stock > 0 && p.stock <= LOW_STOCK);
@@ -86,7 +92,7 @@ function StockAlertBar({ productos }) {
 
   return (
     <div style={{
-      borderRadius: 10, overflow: "hidden", flexShrink: 0,
+      borderRadius: 10, flexShrink: 0,
       border: `1px solid ${sinStock.length ? "rgba(239,68,68,.35)" : "rgba(234,179,8,.35)"}`,
       background: sinStock.length ? "rgba(239,68,68,.07)" : "rgba(234,179,8,.07)",
     }}>
@@ -113,12 +119,17 @@ function StockAlertBar({ productos }) {
         {open ? <FiChevronUp size={14} /> : <FiChevronDown size={14} />}
       </button>
 
-      {/* Detalle expandible */}
+      {/* Detalle expandible — alto fijo con scroll propio, nunca crece */}
       {open && (
-        <div style={{ padding: "0 14px 12px", display: "flex", flexWrap: "wrap", gap: 6 }}>
+        <div style={{
+          margin: "0 14px 12px", maxHeight: 76, overflowY: "auto",
+          display: "flex", flexWrap: "wrap", alignContent: "flex-start", gap: 6,
+          borderTop: `1px solid ${sinStock.length ? "rgba(239,68,68,.2)" : "rgba(234,179,8,.2)"}`,
+          paddingTop: 8,
+        }}>
           {sinStock.map(p => (
             <span key={p.id} style={{
-              fontSize: 11, fontWeight: 600, padding: "3px 10px", borderRadius: 99,
+              fontSize: 11, fontWeight: 600, padding: "3px 10px", borderRadius: 99, flexShrink: 0,
               background: "rgba(239,68,68,.15)", color: "var(--danger)",
               border: "1px solid rgba(239,68,68,.25)",
             }}>
@@ -127,7 +138,7 @@ function StockAlertBar({ productos }) {
           ))}
           {stockBajo.map(p => (
             <span key={p.id} style={{
-              fontSize: 11, fontWeight: 600, padding: "3px 10px", borderRadius: 99,
+              fontSize: 11, fontWeight: 600, padding: "3px 10px", borderRadius: 99, flexShrink: 0,
               background: "rgba(234,179,8,.15)", color: "var(--warning)",
               border: "1px solid rgba(234,179,8,.25)",
             }}>
