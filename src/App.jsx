@@ -94,7 +94,6 @@ const ReceptionistAppointments = lazy(() => import("./pages/recepcionista/Recept
 const ReceptionistMessages     = lazy(() => import("./pages/recepcionista/ReceptionistMessages"));
 const ReceptionistTasks        = lazy(() => import("./pages/recepcionista/ReceptionistTasks"));
 const ReceptionistCheckin      = lazy(() => import("./pages/recepcionista/ReceptionistCheckin"));
-const ReceptionistAnalytics    = lazy(() => import("./pages/recepcionista/ReceptionistAnalytics"));
 const ReceptionistDeliveries   = lazy(() => import("./pages/recepcionista/ReceptionistDeliveries"));
 const PagosPorConfirmar        = lazy(() => import("./pages/compartido/PagosPorConfirmar"));
 const SuperadminDashboard      = lazy(() => import("./pages/superadmin/SuperadminDashboard"));
@@ -250,10 +249,12 @@ function App() {
             <Route path="/receptionist/tasks"        element={<ReceptionistTasks />} />
             <Route path="/receptionist/deliveries"   element={<ReceptionistDeliveries />} />
             <Route path="/receptionist/confirmar-pagos" element={<PagosPorConfirmar />} />
-            <Route path="/receptionist/analytics"    element={<ReceptionistAnalytics />} />
-            <Route path="/receptionist/mapreduce"    element={<AnalyticsMapReduce />} />
-            <Route path="/receptionist/kmeans"       element={<AnalyticsKMeans />} />
-            <Route path="/receptionist/regresion"    element={<AnalyticsRegresion />} />
+            {/* Fix 10: se quitó "AI Analytics" de Recepcionista (no aporta a sus
+                funciones de mostrador y ya existe para Propietario/Administrador/
+                Entrenador); en su lugar gana Reportes con automatización, igual
+                que el Propietario -- ver OwnerReportes(Automaticos).jsx. */}
+            <Route path="/receptionist/reportes"      element={<OwnerReportes />} />
+            <Route path="/receptionist/reportes-automaticos" element={<OwnerReportesAutomaticos />} />
           </Route>
 
           {/* 6. RUTAS SUPERADMIN */}
