@@ -14,10 +14,16 @@
  * mobile/components/navigation/PerfilCompletoBadge.tsx), para que el % sea
  * idéntico en ambas plataformas por construcción.
  */
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { FiX, FiChevronRight, FiCheckCircle, FiCircle } from "react-icons/fi";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { peticion } from "../../api/cliente";
+
+// Fix 12 (2026-11-28): nombre del evento que cualquier pantalla que guarde
+// un campo del indicador de completitud dispara al terminar (ver
+// UserProfile.jsx, UserHealthUpdate.jsx, UserMedicalUpdate.jsx). Centralizado
+// aqui para que las pantallas y este componente usen siempre el mismo string.
+export const EVENTO_PERFIL_COMPLETITUD = "perfilCompletitudActualizada";
 
 const RADIO = 20;
 const CIRCUNFERENCIA = 2 * Math.PI * RADIO;
@@ -29,26 +35,48 @@ const RUTA_POR_CAMPO = {
   objetivo: "/user/profile", disponibilidad: "/user/profile",
   unidad_medida: "/user/profile",
   peso: "/user/progress", estatura: "/user/progress", medidas: "/user/progress",
-  condiciones: "/user-health-update", lesiones: "/user-health-update",
-  contacto_emergencia: "/user-health-update",
+  // Fix 15 (2026-11-28): antes apuntaban a /user-health-update, que solo
+  // tiene campos de MEDIDAS (peso, cintura, ...) -- condiciones/lesiones/
+  // contacto de emergencia no se podian capturar en ningun lado de la web.
+  // Ahora van al formulario de información médica nuevo.
+  condiciones: "/user-medical-update", lesiones: "/user-medical-update",
+  contacto_emergencia: "/user-medical-update",
 };
 
 export default function PerfilCompletoBadge() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [data, setData] = useState(null);
   const [abierto, setAbierto] = useState(false);
 
-  // Se monta una sola vez por Layout.jsx (no por página), así que una
-  // única carga al montar es suficiente — no hay un hook de fetch genérico
-  // del proyecto que convenga reutilizar aquí sin acoplar este componente
-  // flotante a un patrón de una página en particular.
-  useEffect(() => {
+  const cargar = useCallback(() => {
     let vivo = true;
     peticion("/api/user/profile-completion")
       .then((d) => { if (vivo) setData(d); })
       .catch(() => { if (vivo) setData(null); });
     return () => { vivo = false; };
   }, []);
+
+  // Fix 12 (2026-11-28): este componente se monta UNA sola vez en
+  // Layout.jsx (no por página -- queda flotando sobre todo el portal del
+  // Miembro), así que un solo fetch al montar dejaba el % "pegado" al
+  // valor con el que arrancó la sesión: completar el perfil, las medidas o
+  // la info médica en cualquier pantalla nunca se reflejaba aquí hasta
+  // recargar la página entera. Se refresca en dos momentos, igual que ya
+  // soluciona esto la contraparte móvil (components/navigation/
+  // PerfilCompletoBadge.tsx) con useFocusEffect:
+  //   1) en cada cambio de ruta del SPA (equivalente web de "enfocar la
+  //      pantalla" -- cubre páginas completas como Mi Perfil o Salud);
+  //   2) al recibir EVENTO_PERFIL_COMPLETITUD, que disparan los formularios
+  //      que guardan datos SIN cambiar de ruta (p. ej. el modal de
+  //      Actualizar Datos de Salud o el de Información Médica, abiertos
+  //      sobre la misma página de Progreso).
+  useEffect(() => cargar(), [location.pathname, cargar]);
+
+  useEffect(() => {
+    window.addEventListener(EVENTO_PERFIL_COMPLETITUD, cargar);
+    return () => window.removeEventListener(EVENTO_PERFIL_COMPLETITUD, cargar);
+  }, [cargar]);
 
   if (!data || data.completo) return null;
 

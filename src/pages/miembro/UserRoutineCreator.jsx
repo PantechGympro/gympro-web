@@ -136,9 +136,8 @@ function EjercicioRow({ ej, idx, grupo, onUpdate, onDelete }) {
   const inp = { padding:"7px 4px", background:"var(--bg-card)", border:"1px solid var(--border)",
     borderRadius:7, color:"var(--text-primary)", fontSize:13, textAlign:"center", width:"100%", boxSizing:"border-box" };
   return (
-    <div ref={ref} style={{
+    <div ref={ref} className="rutina-ejercicio-grid" style={{
       position:"relative", display:"grid",
-      gridTemplateColumns:"22px 1fr 46px 66px 66px 40px 28px",
       gap:6, alignItems:"center",
       padding:"8px 10px", background:"var(--bg-input)", borderRadius:9, marginBottom:6,
     }}>
@@ -534,7 +533,7 @@ export default function UserRoutineCreator() {
                               </div>
                               <div style={{ padding:"10px 12px" }}>
                                 {rows.length > 0 && (
-                                  <div style={{ display:"grid", gridTemplateColumns:"22px 1fr 46px 66px 66px 40px 28px", gap:6, padding:"0 8px 6px", fontSize:10, fontWeight:700, color:"var(--text-secondary)", textTransform:"uppercase", letterSpacing:".04em" }}>
+                                  <div className="rutina-ejercicio-grid" style={{ display:"grid", gap:6, padding:"0 8px 6px", fontSize:10, fontWeight:700, color:"var(--text-secondary)", textTransform:"uppercase", letterSpacing:".04em" }}>
                                     <span></span><span>Ejercicio</span><span style={{textAlign:"center"}}>Ser</span><span style={{textAlign:"center"}}>Reps</span><span style={{textAlign:"center"}}>Peso</span><span style={{textAlign:"center"}}>Uni</span><span></span>
                                   </div>
                                 )}

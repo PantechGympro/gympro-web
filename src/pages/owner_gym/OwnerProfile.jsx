@@ -63,6 +63,7 @@ export default function OwnerProfile() {
           email_contacto: data.email_contacto  || "",
           telefono:      data.telefono         || "",
           tipo_gimnasio: data.tipo_gimnasio    || "",
+          fecha_apertura: data.fecha_apertura  || "",
         });
       })
       .catch(() => setLoadError(true))
@@ -235,6 +236,18 @@ export default function OwnerProfile() {
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
             </select>
+          </div>
+
+          <div style={S.field}>
+            <label style={S.label}>Fecha de Apertura</label>
+            <input
+              style={S.input} type="date" name="fecha_apertura"
+              value={form.fecha_apertura || ""} max={new Date().toISOString().slice(0, 10)}
+              onChange={handleChange}
+            />
+            <p style={{ fontSize: 11, color: "var(--text-secondary)", margin: "4px 0 0" }}>
+              Un pago no podrá registrarse con fecha anterior a esta.
+            </p>
           </div>
 
           <button type="submit" style={S.btn} disabled={saving}>

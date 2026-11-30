@@ -68,6 +68,10 @@ export const updateStaff         = (id, data)    => API.put(`/owner_gym/staff/${
 // Genera una contrasena nueva y reenvia el correo de bienvenida -- para
 // cuando el original nunca llego (p. ej. a un correo @hotmail).
 export const reenviarCredencialesStaff = (id)    => API.post(`/owner_gym/staff/${id}/reenviar-credenciales`);
+// Certificaciones de entrenadores pendientes de validar por un
+// Administrador/Propietario (Fix 9) -- estado: "pendiente"|"aprobada"|"rechazada".
+export const getCertificacionesStaff   = (params = {}) => API.get("/owner_gym/staff/certificaciones", { params });
+export const revisarCertificacionStaff = (id, estado)  => API.patch(`/owner_gym/staff/certificaciones/${id}`, { estado });
 // Mover uno o mas integrantes del staff (Entrenador/Recepcionista) a otra
 // sucursal de la misma organizacion.
 export const trasladarStaff = (idsUsuario, idGimnasioDestino) =>

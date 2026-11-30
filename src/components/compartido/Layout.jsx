@@ -81,10 +81,8 @@ export const ROUTE_MAP = {
     "/receptionist/tasks":        "tasks",
     "/receptionist/deliveries":   "deliveries",
     "/receptionist/confirmar-pagos": "confirmar-pagos",
-    "/receptionist/mapreduce":    "rec-mapreduce",
-    "/receptionist/kmeans":       "rec-kmeans",
-    "/receptionist/regresion":    "rec-regresion",
-    "/receptionist/analytics":    "rec-analytics",
+    "/receptionist/reportes":      "rec-reportes",
+    "/receptionist/reportes-automaticos": "rec-reportes-auto",
   },
   user: {
     "/user/dashboard":    "dashboard",
@@ -102,6 +100,7 @@ export const ROUTE_MAP = {
     "/user/pos":          "pos",
     "/user/prediction":   "prediction",
     "/user/training":     "training-hub",
+    "/user-medical-update": "medical",
   },
   superadmin: {
     "/superadmin":                 "sa-dashboard",
@@ -172,11 +171,8 @@ export const NAV_MAP = {
     tasks:           "/receptionist/tasks",
     deliveries:      "/receptionist/deliveries",
     "confirmar-pagos": "/receptionist/confirmar-pagos",
-    "rec-mapreduce":  "/receptionist/mapreduce",
-    "rec-kmeans":     "/receptionist/kmeans",
-    "rec-regresion":  "/receptionist/regresion",
-    "rec-analytics":  "/receptionist/analytics",
-    "rec-ai":         "/receptionist/analytics",
+    "rec-reportes":      "/receptionist/reportes",
+    "rec-reportes-auto": "/receptionist/reportes-automaticos",
   },
   user: {
     dashboard:     "/user/dashboard",
@@ -192,6 +188,7 @@ export const NAV_MAP = {
     pos:            "/user/pos",
     prediction:     "/user/prediction",
     "training-hub": "/user/training",
+    medical:        "/user-medical-update",
   },
   superadmin: {
     "sa-dashboard":    "/superadmin",

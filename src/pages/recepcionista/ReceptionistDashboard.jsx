@@ -50,7 +50,7 @@ export default function ReceptionistDashboard() {
     const stored = localStorage.getItem("user");
     if (!stored) { navigate("/", { replace: true }); return; }
     setUser(JSON.parse(stored));
-  }, []);
+  }, [navigate]);
 
   const token = () => localStorage.getItem("token");
 
@@ -72,7 +72,7 @@ export default function ReceptionistDashboard() {
     }
   }, []);
 
-  useEffect(() => { if (user) fetchAll(); }, [user]);
+  useEffect(() => { if (user) fetchAll(); }, [user, fetchAll]);
 
   if (!user) return null;
 

@@ -24,6 +24,10 @@ import {
 } from "../../hooks/useRoutineImportJob";
 import { useFuncionesPlan } from "../../hooks/useFuncionesPlan";
 import BloqueoFuncionPlan from "../../components/compartido/BloqueoFuncionPlan";
+import {
+  convertirListaPeso, convertirPeso, equivalenciaPeso, pesoTotalLista,
+  pesoBarraPorDefecto, MODO_CARGA_POR_LADO, MODO_CARGA_TOTAL,
+} from "../../utils/peso";
 import "../../css/CSSUnificado.css";
 
 /* ── Constantes ── */
@@ -39,10 +43,15 @@ const ROUTINES_PER_PAGE = 9;
 const EX_PER_PAGE       = 12;
 const DIFFICULTIES = ["Principiante", "Intermedio", "Avanzado"];
 const DIAS_SEMANA  = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+// Mismo catálogo que usa la app móvil (FormularioEjercicio.tsx) y que el
+// mapa muscular 2D del Miembro (MuscleMap2D: Piernas/Pecho/Espalda/Hombros/
+// Brazos/Core, + Cardio y Full body sin región propia). Antes tenía una
+// lista más granular (Bíceps, Glúteos, Isquiotibiales...) que no coincidía
+// ni con móvil ni con las regiones del modelo 2D, así que un entrenador
+// podía registrar trabajo que nunca se reflejaba en el color del modelo ni
+// en los logros del cliente (Fix 6, retro de Miguel 28/nov).
 const GRUPOS_MUSCULARES = [
-  "Pecho", "Espalda", "Hombros", "Bíceps", "Tríceps",
-  "Abdomen", "Glúteos", "Cuádriceps", "Isquiotibiales",
-  "Pantorrillas", "Cuerpo completo", "Cardio",
+  "Pecho", "Espalda", "Piernas", "Hombros", "Brazos", "Core", "Cardio", "Full body",
 ];
 const TIPOS_EJERCICIO = ["Fuerza", "Cardio", "Flexibilidad", "Funcional", "Potencia"];
 
@@ -58,9 +67,51 @@ const emptyRoutine = () => ({
 });
 
 const emptyDay = () => ({
+  // `muscleGroup` a nivel de día ya no se edita (un día puede trabajar 2+
+  // grupos musculares): se mantiene vacío solo por compatibilidad con
+  // datos antiguos y con el fallback del backend, que ya lo ignora cuando
+  // cada ejercicio trae el suyo.
   day: "Lunes", muscleGroup: "",
-  exercises: [{ name: "", sets: "3", reps: "12", peso: "", muscleGroup: "", unidad: "kg", notes: "", imagenes: [] }],
+  exercises: [{
+    name: "", sets: "3", reps: "12", peso: "", muscleGroup: "", unidad: "kg",
+    // modoCarga: "total" (el peso ya es lo que se levanta) o "por_lado"
+    // (lo cargado a cada lado de una barra; el total real suma la barra).
+    modoCarga: MODO_CARGA_TOTAL, pesoBarra: "",
+    notes: "", imagenes: [],
+  }],
 });
+
+/** Resumen de solo lectura: grupos musculares distintos entre los ejercicios
+ *  de un día, en el orden en que aparecen (p. ej. "Pecho, Hombros"). */
+const diaGruposResumen = (day) => {
+  const vistos = [];
+  (day.exercises || []).forEach((ex) => {
+    if (ex.muscleGroup && !vistos.includes(ex.muscleGroup)) vistos.push(ex.muscleGroup);
+  });
+  return vistos.join(", ");
+};
+
+/** Placeholder del campo Peso: sugiere una lista con un valor por serie
+ *  cuando el ejercicio tiene más de una serie definida. */
+const pesoPlaceholder = (sets) => {
+  const n = Math.max(1, parseInt(sets, 10) || 1);
+  if (n <= 1) return "Peso";
+  const ejemplo = Array.from({ length: Math.min(n, 3) }, (_, i) => 60 + i * 5).join(",");
+  return n > 3 ? `Peso (ej. ${ejemplo},…)` : `Peso (ej. ${ejemplo})`;
+};
+
+/** Texto de peso para vistas de solo lectura: aclara "por lado" y, en ese
+ *  caso, muestra también el total real (2× + barra) para no dejar la
+ *  misma ambigüedad que el campo libre. */
+const pesoDetalleTexto = (ex) => {
+  if (!ex.peso) return "Peso libre";
+  const unidad = ex.unidad || "kg";
+  if (ex.modoCarga === MODO_CARGA_POR_LADO) {
+    const total = pesoTotalLista(ex.peso, ex.modoCarga, ex.pesoBarra, unidad);
+    return `${ex.peso} ${unidad} por lado (total ${total} ${unidad})`;
+  }
+  return `${ex.peso} ${unidad}`;
+};
 
 /* ── Caché de blob-URLs de video (vive mientras la pestaña esté abierta) ── */
 const videoCache = new Map(); // cacheKey → blobURL
@@ -376,9 +427,16 @@ function VideoSlot({ video, onChange, exerciseId }) {
 /* ════════════════════════════════════════════
    SUBCOMPONENTE: Picker de ejercicios desde biblioteca
 ════════════════════════════════════════════ */
-function LibraryPicker({ exercises, onPick, onClose }) {
+function LibraryPicker({ exercises, muscleGroupFilter, onPick, onClose }) {
   const [search, setSearch] = useState("");
-  const filtered = exercises.filter(e =>
+  // Si el ejercicio ya tiene grupo muscular asignado, se arranca filtrado a
+  // ese grupo para no tener que buscarlo entre todo el catálogo; el
+  // entrenador puede quitar el filtro con "Ver todos" si lo necesita.
+  const [verTodos, setVerTodos] = useState(!muscleGroupFilter);
+  const porGrupo = (muscleGroupFilter && !verTodos)
+    ? exercises.filter(e => (e.grupo_muscular || "").trim().toLowerCase() === muscleGroupFilter.trim().toLowerCase())
+    : exercises;
+  const filtered = porGrupo.filter(e =>
     e.nombre.toLowerCase().includes(search.toLowerCase()) ||
     (e.grupo_muscular || "").toLowerCase().includes(search.toLowerCase())
   );
@@ -409,16 +467,30 @@ function LibraryPicker({ exercises, onPick, onClose }) {
           </button>
         </div>
 
-        <div className="input-dark-container with-icon" style={{ marginBottom: 12 }}>
+        <div className="input-dark-container with-icon" style={{ marginBottom: 8 }}>
           <FiSearch size={15} style={{ color: "var(--text-secondary)" }} />
           <input className="search-input" placeholder="Buscar ejercicio..."
             value={search} onChange={e => setSearch(e.target.value)} />
         </div>
 
+        {muscleGroupFilter && (
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+            <span style={{ fontSize: 11.5, color: "var(--text-secondary)" }}>
+              {verTodos ? "Mostrando todos los ejercicios" : `Mostrando solo: ${muscleGroupFilter}`}
+            </span>
+            <button onClick={() => setVerTodos(v => !v)}
+              style={{ background: "none", border: "none", color: "var(--accent)", fontSize: 11.5, fontWeight: 600, cursor: "pointer", padding: 0 }}>
+              {verTodos ? `Solo ${muscleGroupFilter}` : "Ver todos"}
+            </button>
+          </div>
+        )}
+
         <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6 }}>
           {filtered.length === 0 && (
             <p style={{ textAlign: "center", color: "var(--text-secondary)", padding: 20, fontSize: 13 }}>
-              Sin resultados
+              {muscleGroupFilter && !verTodos
+                ? <>Sin ejercicios de "{muscleGroupFilter}". <button onClick={() => setVerTodos(true)} style={{ background: "none", border: "none", color: "var(--accent)", fontWeight: 600, cursor: "pointer", padding: 0, font: "inherit" }}>Ver todos</button></>
+                : "Sin resultados"}
             </p>
           )}
           {filtered.map(ex => (
@@ -1027,7 +1099,11 @@ function ImportarIARoutinesTab({ clients, onImportDone, onSaveRoutine, onSaveExe
     >
     <div style={{ maxWidth: 780 }}>
 
-      {/* ── Estado Ollama ─────────────────────────────────────────────────── */}
+      {/* ── Estado del asistente de IA ───────────────────────────────────────
+          Antes exponía lenguaje técnico de infraestructura (nombre del motor
+          Ollama, comandos "docker compose exec/up") directo al Entrenador,
+          que no administra el servidor. Ahora solo comunica si puede usarlo
+          o no, en lenguaje llano (Fix 7, retro de Miguel 28/nov). */}
       {aiStatus && (
         <div style={{
           background: aiOk ? "rgba(16,185,129,.08)" : "rgba(239,68,68,.08)",
@@ -1037,11 +1113,11 @@ function ImportarIARoutinesTab({ clients, onImportDone, onSaveRoutine, onSaveExe
         }}>
           <div style={{ width: 8, height: 8, borderRadius: "50%", background: aiOk ? "var(--success)" : "var(--danger)", flexShrink: 0 }} />
           {aiOk ? (
-            <span><strong style={{ color: "var(--success)" }}>Ollama listo</strong> — modelo <code style={{ background: "rgba(0,0,0,.1)", padding: "1px 5px", borderRadius: 4 }}>{aiStatus.modelo}</code> activo</span>
+            <span><strong style={{ color: "var(--success)" }}>Asistente de IA listo</strong> — puedes extraer rutinas desde PDF o Excel</span>
           ) : aiStatus.disponible ? (
-            <span><strong style={{ color: "var(--danger)" }}>Modelo no descargado</strong> — ejecuta: <code style={{ background: "rgba(0,0,0,.1)", padding: "1px 5px", borderRadius: 4 }}>docker compose exec ollama ollama pull {aiStatus.modelo}</code></span>
+            <span><strong style={{ color: "var(--danger)" }}>Asistente de IA preparándose</strong> — inténtalo de nuevo en unos minutos, o contacta a soporte si continúa así</span>
           ) : (
-            <span><strong style={{ color: "var(--danger)" }}>Ollama no disponible</strong> — <code style={{ background: "rgba(0,0,0,.1)", padding: "1px 5px", borderRadius: 4 }}>docker compose up -d ollama</code></span>
+            <span><strong style={{ color: "var(--danger)" }}>Asistente de IA no disponible</strong> — puedes seguir creando tus rutinas manualmente mientras tanto</span>
           )}
         </div>
       )}
@@ -1146,7 +1222,7 @@ function ImportarIARoutinesTab({ clients, onImportDone, onSaveRoutine, onSaveExe
         <div style={{ background: "rgba(99,102,241,.08)", border: "1px solid rgba(99,102,241,.2)", borderRadius: 10, padding: "12px 16px", marginBottom: 18, display: "flex", gap: 10, alignItems: "flex-start" }}>
           <MdOutlineSmartToy size={18} style={{ color: "var(--accent)", flexShrink: 0, marginTop: 1 }} />
           <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.6 }}>
-            <strong style={{ color: "var(--text-primary)" }}>ETL con IA local (Ollama)</strong><br />
+            <strong style={{ color: "var(--text-primary)" }}>Importación automática con IA</strong><br />
             Sube el {mode === "trainer" ? "archivo de rutinas" : "historial de entrenamiento del cliente"} en PDF o Excel.
             El modelo extraerá automáticamente las rutinas, días de entrenamiento, ejercicios, series y repeticiones
             — sin enviar datos a servidores externos.
@@ -1181,7 +1257,7 @@ function ImportarIARoutinesTab({ clients, onImportDone, onSaveRoutine, onSaveExe
         <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 16 }}>
           <button className="btn-compact-primary" onClick={handleProcess}
             disabled={!file || submitting || !aiOk}
-            title={!aiOk ? "Ollama no disponible" : ""}
+            title={!aiOk ? "Asistente de IA no disponible" : ""}
           >
             {submitting
               ? <><FiLoader size={13} style={{ animation: "spin 1s linear infinite" }} /> Enviando...</>
@@ -1582,10 +1658,19 @@ export default function TrainerRoutines() {
 
   const addExercise = (di) => setFormData(f => {
     const days = [...f.days];
+    const prevEx = days[di].exercises[days[di].exercises.length - 1];
+    // El grupo muscular se define por ejercicio (un día puede trabajar varios
+    // grupos). Por comodidad, un ejercicio nuevo hereda el grupo del anterior
+    // en el mismo día — se puede cambiar libremente desde su propio selector.
     days[di] = {
       ...days[di],
       exercises: [...days[di].exercises,
-        { name: "", sets: "3", reps: "12", peso: "", muscleGroup: days[di].muscleGroup || "", unidad: "kg", notes: "", imagenes: [] }],
+        {
+          name: "", sets: "3", reps: "12", peso: "",
+          muscleGroup: prevEx?.muscleGroup || "", unidad: prevEx?.unidad || "kg",
+          modoCarga: prevEx?.modoCarga || MODO_CARGA_TOTAL, pesoBarra: prevEx?.pesoBarra || "",
+          notes: "", imagenes: [],
+        }],
     };
     return { ...f, days };
   });
@@ -1605,13 +1690,22 @@ export default function TrainerRoutines() {
   });
 
   /* Añadir desde biblioteca */
-  const pickFromLibrary = (di, ei) => setShowLibraryPicker({ di, ei });
+  const pickFromLibrary = (di, ei) => setShowLibraryPicker({
+    di, ei,
+    // Si el ejercicio ya tiene un grupo muscular asignado, el picker abre
+    // filtrado a ese grupo (el entrenador puede "ver todos" desde ahí).
+    muscleGroup: formData.days[di]?.exercises[ei]?.muscleGroup || "",
+  });
 
   const handlePickExercise = (ex) => {
     const { di, ei } = showLibraryPicker;
     updateExercise(di, ei, "name",  ex.nombre);
     if (ex.series)      updateExercise(di, ei, "sets", String(ex.series));
     if (ex.repeticiones) updateExercise(di, ei, "reps", ex.repeticiones);
+    // El catálogo de ejercicios ya trae su propio grupo muscular: se usa
+    // como punto de partida del ejercicio dentro de la rutina (el
+    // entrenador puede cambiarlo si lo necesita para este caso puntual).
+    if (ex.grupo_muscular) updateExercise(di, ei, "muscleGroup", ex.grupo_muscular);
     setShowLibraryPicker(null);
   };
 
@@ -1993,7 +2087,10 @@ export default function TrainerRoutines() {
                       selectedRoutine.exerciseList.forEach((ex, idx) => {
                         const clave = ex.day || "Sin día";
                         let g = grupos.find(x => x.day === clave);
-                        if (!g) { g = { day: clave, muscleGroup: ex.muscleGroup || "", items: [] }; grupos.push(g); }
+                        if (!g) { g = { day: clave, muscleGroups: [], items: [] }; grupos.push(g); }
+                        // Un día puede trabajar 2+ grupos musculares: se acumulan los
+                        // distintos (uno por ejercicio), no solo el del primero.
+                        if (ex.muscleGroup && !g.muscleGroups.includes(ex.muscleGroup)) g.muscleGroups.push(ex.muscleGroup);
                         g.items.push({ ...ex, _idx: idx });
                       });
                       return (
@@ -2001,7 +2098,7 @@ export default function TrainerRoutines() {
                           {grupos.map((g, gi) => (
                             <div key={gi}>
                               <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent)", textTransform: "uppercase", letterSpacing: ".05em", marginBottom: 8 }}>
-                                {g.day}{g.muscleGroup ? ` — ${g.muscleGroup}` : ""}
+                                {g.day}{g.muscleGroups.length ? ` — ${g.muscleGroups.join(", ")}` : ""}
                               </div>
                               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                                 {g.items.map((ex) => (
@@ -2018,7 +2115,7 @@ export default function TrainerRoutines() {
                                       <div style={{ flex: 1 }}>
                                         <div style={{ fontSize: 13, fontWeight: 500 }}>{ex.name}</div>
                                         <div style={{ fontSize: 11, color: "var(--text-secondary)", marginTop: 2 }}>
-                                          {ex.sets} · {ex.peso ? `${ex.peso} kg` : "Peso libre"}
+                                          {ex.sets} · {pesoDetalleTexto(ex)}
                                         </div>
                                       </div>
                                       <motion.button
@@ -2173,10 +2270,15 @@ export default function TrainerRoutines() {
                               onClick={e => e.stopPropagation()}>
                               {DIAS_SEMANA.map(d => <option key={d}>{d}</option>)}
                             </select>
-                            <input className="input-compact" style={{ flex: 2 }}
-                              placeholder="Grupo muscular" value={day.muscleGroup}
-                              onChange={e => updateDay(di, "muscleGroup", e.target.value)}
-                              onClick={e => e.stopPropagation()} />
+                            {/* El grupo muscular ya no se define por día (un día puede
+                                trabajar 2+ grupos): se elige por ejercicio, más abajo. Aquí
+                                solo se resume, de forma informativa, lo ya registrado. */}
+                            <span style={{
+                              flex: 2, fontSize: 11, color: "var(--text-secondary)",
+                              overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+                            }} title="Grupos musculares trabajados este día (según sus ejercicios)">
+                              {diaGruposResumen(day) || "Sin grupo asignado"}
+                            </span>
                             <span style={{ color: "var(--text-secondary)", fontSize: 11, flexShrink: 0 }}>
                               {day.exercises.length} ej.
                             </span>
@@ -2223,7 +2325,8 @@ export default function TrainerRoutines() {
                                       value={ex.sets} onChange={e => updateExercise(di, ei, "sets", e.target.value)} />
                                     <input className="input-compact" placeholder="12 o 7,7,7" title="Repeticiones. Para drop-set/pirámide separa con coma: 7,7,7"
                                       value={ex.reps} onChange={e => updateExercise(di, ei, "reps", e.target.value)} />
-                                    <input className="input-compact" placeholder="Peso" title="Peso (opcional). Puedes poner varios: 10,20,30"
+                                    <input className="input-compact" placeholder={pesoPlaceholder(ex.sets)}
+                                      title="Peso (opcional). Un valor para todas las series o uno por serie separado por coma, p. ej. 60,65,70"
                                       value={ex.peso} onChange={e => updateExercise(di, ei, "peso", e.target.value)} />
                                     {/* Icono de biblioteca desplazado — ya integrado en el nombre */}
                                     <div style={{ width: 28 }} />
@@ -2234,20 +2337,53 @@ export default function TrainerRoutines() {
                                     </motion.button>
                                   </div>
 
-                                  {/* Segunda fila: grupo muscular del ejercicio + unidad de peso */}
-                                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8 }}>
+                                  {/* Segunda fila: grupo muscular por ejercicio (ya no por día)
+                                      + conversor y unidad de peso */}
+                                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
                                     <span style={{ fontSize: 11, color: "var(--text-secondary)", flexShrink: 0 }}>Grupo:</span>
                                     <select className="input-compact" style={{ flex: 1, maxWidth: 200 }}
-                                      value={ex.muscleGroup || day.muscleGroup || ""}
+                                      value={ex.muscleGroup || ""}
                                       onChange={e => updateExercise(di, ei, "muscleGroup", e.target.value)}>
-                                      <option value="">Igual que el día</option>
+                                      <option value="">Seleccionar grupo…</option>
                                       {GRUPOS_MUSCULARES.map(g => <option key={g} value={g}>{g}</option>)}
                                     </select>
-                                    <button type="button" onClick={() => updateExercise(di, ei, "unidad", (ex.unidad === "lb" ? "kg" : "lb"))}
-                                      title="Cambiar unidad de peso (kg / lb)"
+                                    <button type="button"
+                                      onClick={() => {
+                                        const nuevaUnidad = ex.unidad === "lb" ? "kg" : "lb";
+                                        // El toggle no solo cambia la etiqueta: convierte el/los
+                                        // valor(es) de peso (y el de la barra, si se puso uno
+                                        // explícito) a la nueva unidad, para que el número siga
+                                        // representando la misma carga real.
+                                        updateExercise(di, ei, "peso", convertirListaPeso(ex.peso, ex.unidad || "kg", nuevaUnidad));
+                                        if (ex.pesoBarra) updateExercise(di, ei, "pesoBarra", String(convertirPeso(ex.pesoBarra, ex.unidad || "kg", nuevaUnidad)));
+                                        updateExercise(di, ei, "unidad", nuevaUnidad);
+                                      }}
+                                      title="Convertir el peso cargado entre kg y lb"
                                       style={{ padding: "5px 12px", background: "var(--bg-input)", border: "1px solid var(--border)", borderRadius: 6, color: "var(--accent)", fontSize: 12, fontWeight: 700, cursor: "pointer", flexShrink: 0 }}>
                                       {ex.unidad || "kg"}
                                     </button>
+                                    <button type="button"
+                                      onClick={() => updateExercise(di, ei, "modoCarga", ex.modoCarga === MODO_CARGA_POR_LADO ? MODO_CARGA_TOTAL : MODO_CARGA_POR_LADO)}
+                                      title="¿El peso anotado es el total, o lo que se carga de cada lado de una barra?"
+                                      style={{ padding: "5px 10px", background: "var(--bg-input)", border: "1px solid var(--border)", borderRadius: 6, color: "var(--text-secondary)", fontSize: 11, fontWeight: 600, cursor: "pointer", flexShrink: 0 }}>
+                                      {ex.modoCarga === MODO_CARGA_POR_LADO ? "Por lado" : "Total"}
+                                    </button>
+                                    {ex.modoCarga === MODO_CARGA_POR_LADO && (
+                                      <input className="input-compact" style={{ width: 72, flexShrink: 0 }}
+                                        type="text" inputMode="decimal"
+                                        placeholder={`Barra (${pesoBarraPorDefecto(ex.unidad)})`}
+                                        title="Peso de la barra (vacío = usa el estándar según la unidad)"
+                                        value={ex.pesoBarra || ""}
+                                        onChange={e => updateExercise(di, ei, "pesoBarra", e.target.value)} />
+                                    )}
+                                    {ex.peso && (
+                                      <span style={{ fontSize: 11, color: "var(--text-secondary)", flexShrink: 0 }}
+                                        title={ex.modoCarga === MODO_CARGA_POR_LADO ? "Peso total real (2× lo cargado por lado + la barra)" : "Equivalencia aproximada en la otra unidad"}>
+                                        {ex.modoCarga === MODO_CARGA_POR_LADO
+                                          ? `Total: ${pesoTotalLista(ex.peso, ex.modoCarga, ex.pesoBarra, ex.unidad)} ${ex.unidad || "kg"}`
+                                          : `≈ ${equivalenciaPeso(ex.peso, ex.unidad || "kg")} ${ex.unidad === "lb" ? "kg" : "lb"}`}
+                                      </span>
+                                    )}
                                   </div>
                                 </div>
                               ))}
@@ -2287,6 +2423,7 @@ export default function TrainerRoutines() {
             {showLibraryPicker && (
               <LibraryPicker
                 exercises={exercises}
+                muscleGroupFilter={showLibraryPicker.muscleGroup}
                 onPick={handlePickExercise}
                 onClose={() => setShowLibraryPicker(null)}
               />

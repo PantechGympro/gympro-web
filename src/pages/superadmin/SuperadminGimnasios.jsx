@@ -67,6 +67,7 @@ function GymDetailModal({ gym, onClose }) {
             ["Plan", <span style={badge(PLAN_COLORS[(detail?.plan ?? gym.plan)] || "info")}>{PLAN_LABELS[(detail?.plan ?? gym.plan)] || (detail?.plan ?? gym.plan)}</span>],
             ["Estado", <span style={badge((detail?.activo ?? gym.activo) ? "pos" : "neg")}>{(detail?.activo ?? gym.activo) ? "Activo" : "Inactivo"}</span>],
             ["Teléfono", detail?.telefono ?? gym.telefono ?? "—"],
+            ["Apertura", (detail?.fecha_apertura ?? gym.fecha_apertura) ? new Date((detail?.fecha_apertura ?? gym.fecha_apertura) + "T00:00").toLocaleDateString("es-MX") : "—"],
           ].map(([k, v]) => (
             <div key={k} style={{ background: "var(--bg-input)", borderRadius: 8, padding: "10px 14px" }}>
               <p style={{ fontSize: 11, color: "var(--text-secondary)", marginBottom: 4 }}>{k}</p>
@@ -319,7 +320,7 @@ export default function SuperadminGimnasios() {
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
           <thead>
             <tr style={{ background: "var(--bg-input)" }}>
-              {["Gimnasio", "Email", "Plan", "Estado", "Miembros", "Fecha Inicio", "Teléfono", "Acciones"].map(h => (
+              {["Gimnasio", "Email", "Plan", "Estado", "Miembros", "Apertura", "Fecha Inicio", "Teléfono", "Acciones"].map(h => (
                 <th key={h} style={{ textAlign: "left", padding: "12px 16px", color: "var(--text-secondary)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", letterSpacing: ".06em", borderBottom: "1px solid var(--border)", whiteSpace: "nowrap" }}>
                   {h}
                 </th>
@@ -328,11 +329,11 @@ export default function SuperadminGimnasios() {
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={8} style={{ padding: 12 }}>
+              <tr><td colSpan={9} style={{ padding: 12 }}>
                 <FilasSkeleton filas={6} columnas={["24%", "22%", "12%", "12%", "10%"]} />
               </td></tr>
             ) : gyms.length === 0 ? (
-              <tr><td colSpan={8} style={{ padding: 0 }}>
+              <tr><td colSpan={9} style={{ padding: 0 }}>
                 <div className="u-vacio" style={{ margin: 12 }}>
                   <strong>Sin resultados</strong>
                   Prueba con otro término de búsqueda o quita los filtros.
@@ -351,6 +352,9 @@ export default function SuperadminGimnasios() {
                   <span style={badge(gym.activo ? "pos" : "neg")}>{gym.activo ? "Activo" : "Inactivo"}</span>
                 </td>
                 <td style={{ padding: "12px 16px", color: "var(--text-secondary)" }}>{gym.total_miembros ?? "—"}</td>
+                <td style={{ padding: "12px 16px", color: "var(--text-secondary)" }}>
+                  {gym.fecha_apertura ? new Date(gym.fecha_apertura + "T00:00").toLocaleDateString("es-MX") : "—"}
+                </td>
                 <td style={{ padding: "12px 16px", color: "var(--text-secondary)" }}>
                   {gym.suscripcion?.fecha_inicio ? new Date(gym.suscripcion.fecha_inicio).toLocaleDateString("es-MX") : "—"}
                 </td>

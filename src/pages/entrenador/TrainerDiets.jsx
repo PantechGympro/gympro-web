@@ -619,18 +619,18 @@ function ImportarIATab({clients,onPlanExtracted}){
       {via&&(
         <div style={{display:"inline-flex",alignItems:"center",gap:6,background:via==="parser"?"rgba(16,185,129,.12)":"rgba(99,102,241,.12)",border:`1px solid ${via==="parser"?"rgba(16,185,129,.3)":"rgba(99,102,241,.3)"}`,borderRadius:20,padding:"3px 10px",fontSize:11,fontWeight:600,color:via==="parser"?"var(--success)":"var(--accent)",marginBottom:12}}>
           {via==="parser"?<FiCheckCircle size={11}/>:<MdOutlineSmartToy size={11}/>}
-          {via==="parser"?"Extraído con parser determinístico":"Extraído con IA (Ollama)"}
+          {via==="parser"?"Extraído con parser determinístico":"Extraído con IA"}
         </div>
       )}
       {aiStatus&&(
         <div style={{background:aiStatus.disponible&&aiStatus.modelo_activo?"rgba(16,185,129,.08)":"rgba(239,68,68,.08)",border:`1px solid ${aiStatus.disponible&&aiStatus.modelo_activo?"rgba(16,185,129,.25)":"rgba(239,68,68,.25)"}`,borderRadius:10,padding:"10px 14px",marginBottom:14,display:"flex",alignItems:"center",gap:10,fontSize:12}}>
           <div style={{width:8,height:8,borderRadius:"50%",background:aiStatus.disponible&&aiStatus.modelo_activo?"var(--success)":"var(--danger)",flexShrink:0}}/>
           {aiStatus.disponible&&aiStatus.modelo_activo?(
-            <span><strong style={{color:"var(--success)"}}>Ollama listo</strong> — modelo <code style={{background:"rgba(0,0,0,.1)",padding:"1px 5px",borderRadius:4}}>{aiStatus.modelo}</code> activo</span>
+            <span><strong style={{color:"var(--success)"}}>Asistente de IA listo</strong> — puedes extraer el plan desde PDF o Excel</span>
           ):aiStatus.disponible&&!aiStatus.modelo_activo?(
-            <span><strong style={{color:"var(--danger)"}}>Modelo no descargado</strong> — ejecuta: <code style={{background:"rgba(0,0,0,.1)",padding:"1px 5px",borderRadius:4}}>docker compose exec ollama ollama pull {aiStatus.modelo}</code></span>
+            <span><strong style={{color:"var(--danger)"}}>Asistente de IA preparándose</strong> — inténtalo de nuevo en unos minutos, o contacta a soporte si continúa así</span>
           ):(
-            <span><strong style={{color:"var(--danger)"}}>Servicio Ollama no disponible</strong> — verifica: <code style={{background:"rgba(0,0,0,.1)",padding:"1px 5px",borderRadius:4}}>docker compose up -d ollama</code></span>
+            <span><strong style={{color:"var(--danger)"}}>Asistente de IA no disponible</strong> — puedes seguir creando tus planes manualmente mientras tanto</span>
           )}
         </div>
       )}
