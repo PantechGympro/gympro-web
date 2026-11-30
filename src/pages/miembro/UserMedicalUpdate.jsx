@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
-  FiSave, FiArrowLeft, FiAlertCircle, FiCheckCircle, FiHeart, FiDroplet, FiPhone,
+  FiSave, FiArrowLeft, FiAlertCircle, FiHeart, FiDroplet, FiPhone,
 } from "react-icons/fi";
 import { GiLeg } from "react-icons/gi";
 import Swal from "sweetalert2";
@@ -52,7 +52,7 @@ export default function UserMedicalUpdate({ asModal = false, onClose, onSaved } 
     if (!storedUser) { navigate("/", { replace: true }); return; }
     setUser(JSON.parse(storedUser));
     fetchCurrentData();
-  }, []);
+  }, [navigate]);
 
   const fetchCurrentData = async () => {
     try {
