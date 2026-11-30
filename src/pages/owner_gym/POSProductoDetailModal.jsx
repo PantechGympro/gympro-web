@@ -65,7 +65,7 @@ export default function ProductoDetailModal({ producto, onClose, onAddToCart }) 
             <>
               <img
                 src={imgs[imgIdx]} alt={producto.nombre}
-                style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
               />
               {imgs.length > 1 && (
                 <>

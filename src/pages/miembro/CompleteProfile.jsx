@@ -259,7 +259,7 @@ function Step3({ form, set, errors }) {
       </p>
 
       <Field label="Objetivo principal *" error={errors.objetivo}>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
+        <div className="grid-3col-responsive" style={{ display: "grid", gap: 10 }}>
           {OBJETIVOS.map(o => (
             <button key={o.id} onClick={() => set("objetivo", o.id)}
               style={{ ...S.optBtn(form.objetivo === o.id), display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "14px 10px" }}>
@@ -271,7 +271,7 @@ function Step3({ form, set, errors }) {
       </Field>
 
       <Field label="Nivel de experiencia *" error={errors.nivelExperiencia}>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
+        <div className="grid-3col-responsive" style={{ display: "grid", gap: 10 }}>
           {EXPERIENCIA.map(e => (
             <button key={e.id} onClick={() => set("nivelExperiencia", e.id)}
               style={{ ...S.optBtn(form.nivelExperiencia === e.id), display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4, padding: 14 }}>
@@ -353,7 +353,7 @@ function Step4({ form, set, errors }) {
         <div />
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10, marginBottom: 20 }}>
+      <div className="grid-4col-responsive" style={{ display: "grid", gap: 10, marginBottom: 20 }}>
         {medidas.map(([field, label]) => (
           <div key={field}>
             <label style={{ ...S.label, fontSize: 11 }}>{label}</label>

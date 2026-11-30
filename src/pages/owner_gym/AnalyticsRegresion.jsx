@@ -293,16 +293,15 @@ export default function AnalyticsRegresion() {
   // Modal de predicción
   const [modalMember, setModalMember]     = useState(null);
 
-  // SCRUM-224: esta pantalla la monta tanto /owner/regresion como
-  // /receptionist/regresion (mismo componente -- ver App.jsx), y solo el
-  // Propietario/Administrador administra la suscripcion. El boton "Ver
-  // planes y mejorar" del overlay solo se ofrece a ellos; Recepcionista ve
-  // el mismo aviso sin boton, igual que TrainerRoutines.jsx para el
-  // Entrenador. El backend solo bloquea los 2 endpoints "globales"
-  // (/api/analytics/regresion y su /train, ver spark_regresion.py) -- la
-  // prediccion individual (/predecir/<id>) queda sin bloquear porque la
-  // comparte UserWeightPrediction.jsx, donde el propio miembro ve SU
-  // proyeccion y no deberia perderla por el plan del gimnasio.
+  // SCRUM-224: solo el Propietario/Administrador administra la
+  // suscripcion, así que el boton "Ver planes y mejorar" del overlay
+  // solo se ofrece a ellos (esta pantalla es owner_gym/Administrador --
+  // Recepcionista ya no tiene acceso a las analíticas de IA, fix 10). El
+  // backend solo bloquea los 2 endpoints "globales" (/api/analytics/regresion
+  // y su /train, ver spark_regresion.py) -- la prediccion individual
+  // (/predecir/<id>) queda sin bloquear porque la comparte
+  // UserWeightPrediction.jsx, donde el propio miembro ve SU proyeccion y
+  // no deberia perderla por el plan del gimnasio.
   const funcionesPlan = useFuncionesPlan();
   const analiticasIaPermitido = funcionesPlan.analiticas_ia !== false;
   let rolActual = null;

@@ -73,6 +73,7 @@ const UserBodyProgress         = lazy(() => import("./pages/miembro/UserBodyProg
 const UserMealPlan             = lazy(() => import("./pages/miembro/UserMealPlan"));
 const UserHealth               = lazy(() => import("./pages/miembro/UserHealth"));
 const UserHealthUpdate         = lazy(() => import("./pages/miembro/UserHealthUpdate"));
+const UserMedicalUpdate        = lazy(() => import("./pages/miembro/UserMedicalUpdate"));
 const UserMembershipRenewal    = lazy(() => import("./pages/miembro/UserMembershipRenewal"));
 const UserWeightPrediction     = lazy(() => import("./pages/miembro/UserWeightPrediction"));
 const UserTraining             = lazy(() => import("./pages/miembro/UserTraining"));
@@ -94,7 +95,6 @@ const ReceptionistAppointments = lazy(() => import("./pages/recepcionista/Recept
 const ReceptionistMessages     = lazy(() => import("./pages/recepcionista/ReceptionistMessages"));
 const ReceptionistTasks        = lazy(() => import("./pages/recepcionista/ReceptionistTasks"));
 const ReceptionistCheckin      = lazy(() => import("./pages/recepcionista/ReceptionistCheckin"));
-const ReceptionistAnalytics    = lazy(() => import("./pages/recepcionista/ReceptionistAnalytics"));
 const ReceptionistDeliveries   = lazy(() => import("./pages/recepcionista/ReceptionistDeliveries"));
 const PagosPorConfirmar        = lazy(() => import("./pages/compartido/PagosPorConfirmar"));
 const SuperadminDashboard      = lazy(() => import("./pages/superadmin/SuperadminDashboard"));
@@ -210,6 +210,7 @@ function App() {
             <Route path="/user/recipes"      element={<MembresiaGate servicio="tu plan de nutrición"><UserMealPlan /></MembresiaGate>} />
             <Route path="/user/health"       element={<UserHealth />} />
             <Route path="/user-health-update" element={<UserHealthUpdate />} />
+            <Route path="/user-medical-update" element={<UserMedicalUpdate />} />
             <Route path="/user/payments"     element={<UserPayments />} />
             <Route path="/user/renew"        element={<UserMembershipRenewal />} />
             <Route path="/user/profile"      element={<UserProfile />} />
@@ -250,10 +251,12 @@ function App() {
             <Route path="/receptionist/tasks"        element={<ReceptionistTasks />} />
             <Route path="/receptionist/deliveries"   element={<ReceptionistDeliveries />} />
             <Route path="/receptionist/confirmar-pagos" element={<PagosPorConfirmar />} />
-            <Route path="/receptionist/analytics"    element={<ReceptionistAnalytics />} />
-            <Route path="/receptionist/mapreduce"    element={<AnalyticsMapReduce />} />
-            <Route path="/receptionist/kmeans"       element={<AnalyticsKMeans />} />
-            <Route path="/receptionist/regresion"    element={<AnalyticsRegresion />} />
+            {/* Fix 10: se quitó "AI Analytics" de Recepcionista (no aporta a sus
+                funciones de mostrador y ya existe para Propietario/Administrador/
+                Entrenador); en su lugar gana Reportes con automatización, igual
+                que el Propietario -- ver OwnerReportes(Automaticos).jsx. */}
+            <Route path="/receptionist/reportes"      element={<OwnerReportes />} />
+            <Route path="/receptionist/reportes-automaticos" element={<OwnerReportesAutomaticos />} />
           </Route>
 
           {/* 6. RUTAS SUPERADMIN */}

@@ -32,6 +32,7 @@ import {
 import { useFuncionesPlan } from "../../hooks/useFuncionesPlan";
 import BloqueoFuncionPlan from "../../components/compartido/BloqueoFuncionPlan";
 import SelectorDestinatarios from "../../components/compartido/SelectorDestinatarios";
+import { normalizarRol, ROL_RECEPCIONISTA } from "../../constants/roles";
 
 const C = {
   card:   "var(--bg-card)",
@@ -109,6 +110,17 @@ export default function OwnerReportesAutomaticos() {
   // función, solo que automatizada.
   const funcionesPlan = useFuncionesPlan();
   const reportesPdfPermitido = funcionesPlan.reportes_pdf !== false;
+
+  // Fix 10: la Recepcionista ya tiene esta pantalla (igual que el
+  // Propietario), pero no puede mandar el reporte a un correo que no sea
+  // Propietario/Administrador -- el backend ya lo rechaza (ver
+  // reportes_automaticos.py), esto solo evita que llegue al error al
+  // guardar y explica por qué el campo está así.
+  const rolActual = (() => {
+    try { return normalizarRol(JSON.parse(localStorage.getItem("user") || "{}").role); }
+    catch { return ""; }
+  })();
+  const permitirExtras = rolActual !== ROL_RECEPCIONISTA;
 
   const [opciones,   setOpciones]   = useState(null);
   const [sucursales, setSucursales] = useState([]);
@@ -425,6 +437,7 @@ export default function OwnerReportesAutomaticos() {
               value={destinatarios}
               onChange={setDestinatarios}
               disponibles={destinatariosInfo}
+              permitirExtras={permitirExtras}
             />
           </div>
 

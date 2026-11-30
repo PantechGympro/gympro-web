@@ -328,7 +328,7 @@ function PrediccionPesoContenido() {
 
         {/* Estadísticas */}
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12 }}>
+          <div className="grid-3col-responsive" style={{ display: "grid", gap: 12 }}>
             <div className="stat-card" style={{ padding: 16 }}>
               <h3>Peso actual</h3>
               <div className="stat-value highlight" style={{ fontSize: 22 }}>

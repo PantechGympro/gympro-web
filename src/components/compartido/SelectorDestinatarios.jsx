@@ -51,7 +51,7 @@ function FilaCasilla({ activa, titulo, detalle, advertencia, onToggle }) {
   );
 }
 
-export default function SelectorDestinatarios({ value, onChange, disponibles = null }) {
+export default function SelectorDestinatarios({ value, onChange, disponibles = null, permitirExtras = true }) {
   const { propietario, administrador, extras } = value;
   const [texto, setTexto] = useState("");
   const [aviso, setAviso] = useState("");
@@ -109,7 +109,9 @@ export default function SelectorDestinatarios({ value, onChange, disponibles = n
           Otros correos
         </label>
         <span style={{ display: "block", margin: "2px 0 10px", fontSize: 11.5, color: C.t2 }}>
-          Contador, socio, etc. Hasta {max}; cualquier dirección.
+          {permitirExtras
+            ? `Contador, socio, etc. Hasta ${max}; cualquier dirección.`
+            : "Tu rol solo puede mandarlo al Propietario o al Administrador."}
         </span>
 
         {extras.length > 0 && (
@@ -121,18 +123,24 @@ export default function SelectorDestinatarios({ value, onChange, disponibles = n
                 background: "var(--accent-dim, rgba(99,102,241,.15))", color: C.accent,
               }}>
                 {c}
-                <button
-                  type="button" aria-label={`Quitar ${c}`} onClick={() => quitar(c)}
-                  style={{ display: "flex", border: "none", background: "transparent", color: "inherit", cursor: "pointer", padding: 2 }}
-                >
-                  <FiX size={14} />
-                </button>
+                {permitirExtras && (
+                  <button
+                    type="button" aria-label={`Quitar ${c}`} onClick={() => quitar(c)}
+                    style={{ display: "flex", border: "none", background: "transparent", color: "inherit", cursor: "pointer", padding: 2 }}
+                  >
+                    <FiX size={14} />
+                  </button>
+                )}
               </li>
             ))}
           </ul>
         )}
 
-        {extras.length < max && (
+        {/* Sin permitirExtras (p. ej. Recepcionista, fix 10): no hay forma de
+            agregar un correo nuevo -- si ya existían extras (puestos por
+            Propietario/Administrador), se ven arriba mientras dure la
+            configuración, pero no se pueden ni quitar ni agregar más. */}
+        {permitirExtras && extras.length < max && (
           <div style={{ display: "flex", gap: 8 }}>
             <input
               id="destinatarios-extra" type="text" inputMode="email" autoComplete="off"

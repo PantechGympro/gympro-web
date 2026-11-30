@@ -2342,6 +2342,31 @@ button.swal2-confirm { background-color: var(--accent) !important; }
    propio dentro de su tarjeta. */
 .superadmin-table-scroll { overflow-x: auto; }
 
+/* -- Fix 11 (2026-11-29): Miembro -- fila "Comidas del dia" al crear el plan
+   de alimentos (UserMealPlan.jsx): nombre + hora + calorias + eliminar. Los
+   80px fijos de hora/calorias ya caben en cualquier telefono actual, pero en
+   el mas angosto dejan muy poco a la columna del nombre -- se aprietan un
+   poco mas alla de ese punto, igual que el resto de columnas fijas de este
+   archivo (ver .p-heatmap-hora en panel.css para el mismo criterio). */
+.plan-comida-grid { grid-template-columns: 1fr 80px 80px auto; }
+@media (max-width: 400px) {
+  .plan-comida-grid { grid-template-columns: 1fr 64px 64px auto; }
+}
+
+/* -- Fix 11 (2026-11-29): Miembro -- fila de un ejercicio al crear una
+   rutina propia (UserRoutineCreator.jsx): numero + nombre + series + reps +
+   peso + unidad + eliminar. Las columnas fijas (22+46+66+66+40+28=268px) mas
+   6 huecos de 6px ya ocupan 304px: en un telefono de 375px, con el padding
+   del panel restando ~32px, solo quedan ~39px para el nombre del ejercicio
+   -- el campo mas importante de la fila y el que antes quedaba casi
+   invisible. Se usa en la fila de datos Y en el encabezado de columnas para
+   que seguir alineados en movil. */
+.rutina-ejercicio-grid { grid-template-columns: 22px 1fr 46px 66px 66px 40px 28px; }
+@media (max-width: 480px) {
+  .rutina-ejercicio-grid { grid-template-columns: 18px 1fr 34px 44px 44px 32px 22px; }
+}
+
+
 
 /* -- Reportes (OwnerReportes.jsx): panel de configuracion + tarjeta
    "Tu reporte" (sticky en escritorio) en 2 columnas; en movil se apilan

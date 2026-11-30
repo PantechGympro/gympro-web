@@ -258,7 +258,7 @@ export default function PagosDashboard() {
                     <option value="">Seleccionar membresía...</option>
                     {membresias.map((m) => (
                       <option key={m.id_membresia} value={m.id_membresia}>
-                        {m.nombre} · {m.duracion_meses} meses · ${m.precio}
+                        {m.nombre} · {m.etiqueta_duracion || `${m.duracion_meses} meses`} · ${m.precio}
                       </option>
                     ))}
                   </select>

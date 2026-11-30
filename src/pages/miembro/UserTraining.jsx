@@ -1490,13 +1490,14 @@ export default function UserTraining() {
       {/* Header */}
       <header style={{
         display: "flex", justifyContent: "space-between", alignItems: "center",
-        padding: "14px 24px", borderBottom: "1px solid var(--border)",
+        flexWrap: "wrap", rowGap: 10,
+        padding: "14px clamp(12px, 4vw, 24px)", borderBottom: "1px solid var(--border)",
         flexShrink: 0,
       }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <GiMuscleUp size={20} color="var(--accent)" />
           <div>
-            <h1 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "var(--text-primary)" }}>Entrenamiento</h1>
+            <h1 className="page-title" style={{ margin: 0, fontWeight: 700, color: "var(--text-primary)" }}>Entrenamiento</h1>
             <p style={{ margin: 0, fontSize: 11, color: "var(--text-secondary)" }}>
               {tab === "rutinas"    && "Tus rutinas propias y las asignadas por tu entrenador"}
               {tab === "entrenador" && "Entrenamiento personal y chat con tu entrenador"}
@@ -1507,7 +1508,7 @@ export default function UserTraining() {
         </div>
 
         {/* Tabs */}
-        <div style={{ display: "flex", gap: 4, background: "var(--bg-card)", borderRadius: 10, padding: 4 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 4, background: "var(--bg-card)", borderRadius: 10, padding: 4 }}>
           {TABS.map(({ key, label, icon }) => (
             <button
               key={key}
