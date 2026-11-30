@@ -6,6 +6,7 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import {
   getStaff, crearStaff, toggleStaff, updateStaff, reenviarCredencialesStaff, trasladarStaff,
   getPuestosPersonal, getPersonal, crearPersonal, editarPersonal, togglePersonal, trasladarPersonal,
+  getCertificacionesStaff, revisarCertificacionStaff,
 } from "../../api/owner_gym";
 import { getSucursalesDestino } from "../../api/verificacion";
 import EmailDomainInput from "../../components/compartido/EmailDomainInput";
@@ -757,6 +758,142 @@ function PersonalSection({ sucursalesDestino, puedeTrasladar }) {
   );
 }
 
+// ── Certificaciones de entrenadores (Fix 9) ──────────────────────────────────
+// Cola de revisión: un Administrador/Propietario aprueba o rechaza cada
+// certificación que un Entrenador sube desde su perfil (web o móvil), antes
+// de que cuente como validada -- evita certificados falsos/truqueados
+// dándose por buenos con solo subirlos.
+const ESTADO_CERT_COLOR = {
+  pendiente: { bg: "rgba(234,179,8,.14)",  fg: "#eab308" },
+  aprobada:  { bg: "rgba(34,197,94,.14)",  fg: C.success },
+  rechazada: { bg: "rgba(239,68,68,.14)",  fg: C.danger },
+};
+const ESTADO_CERT_LABEL = { pendiente: "Pendiente", aprobada: "Aprobada", rechazada: "Rechazada" };
+
+function EstadoCertBadge({ estado }) {
+  const c = ESTADO_CERT_COLOR[estado] || ESTADO_CERT_COLOR.pendiente;
+  return (
+    <span style={{
+      display: "inline-flex", alignItems: "center", padding: "3px 10px", borderRadius: 999,
+      fontSize: 11, fontWeight: 700, background: c.bg, color: c.fg, flexShrink: 0,
+    }}>
+      {ESTADO_CERT_LABEL[estado] || "Pendiente"}
+    </span>
+  );
+}
+
+function CertificacionesSection() {
+  const [certs,    setCerts]    = useState([]);
+  const [loading,  setLoading]  = useState(true);
+  const [filtro,   setFiltro]   = useState("pendiente");
+  const [revisando, setRevisando] = useState(null); // id en proceso
+
+  const load = useCallback(() => {
+    setLoading(true);
+    getCertificacionesStaff(filtro ? { estado: filtro } : {})
+      .then(r => setCerts(r.data?.certificaciones || []))
+      .catch(() => setCerts([]))
+      .finally(() => setLoading(false));
+  }, [filtro]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const revisar = async (id, estado) => {
+    setRevisando(id);
+    try {
+      await revisarCertificacionStaff(id, estado);
+      load();
+    } catch {
+      // silencioso: el usuario ve que no desapareció de la lista y puede reintentar
+    } finally {
+      setRevisando(null);
+    }
+  };
+
+  return (
+    <div>
+      <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
+        {[
+          { v: "pendiente", label: "Pendientes" },
+          { v: "aprobada",  label: "Aprobadas" },
+          { v: "rechazada", label: "Rechazadas" },
+          { v: "",          label: "Todas" },
+        ].map(({ v, label }) => (
+          <button key={v || "todas"} onClick={() => setFiltro(v)}
+            style={{
+              padding: "7px 14px", borderRadius: 999, fontSize: 12.5, fontWeight: 700, cursor: "pointer",
+              border: `1px solid ${filtro === v ? C.accent : C.border}`,
+              background: filtro === v ? `${C.accent}18` : "transparent",
+              color: filtro === v ? C.accent : C.t2,
+            }}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {loading ? (
+        <Skeleton />
+      ) : !certs.length ? (
+        <div style={{ padding: "40px 20px", textAlign: "center", color: C.t3, fontSize: 13 }}>
+          No hay certificaciones {filtro ? ESTADO_CERT_LABEL[filtro]?.toLowerCase() : ""} por aquí.
+        </div>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {certs.map(c => (
+            <div key={c.id} style={{
+              display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap",
+              padding: "14px 16px", background: C.card, border: `1px solid ${C.border}`, borderRadius: 12,
+            }}>
+              <div style={{ flex: 1, minWidth: 200 }}>
+                <div style={{ fontSize: 14, fontWeight: 700, color: C.t1 }}>{c.nombre || "—"}</div>
+                <div style={{ fontSize: 12, color: C.t2, marginTop: 2 }}>
+                  {[c.emisor, c.anio].filter(Boolean).join(" · ") || "Sin más datos"}
+                </div>
+                <div style={{ fontSize: 11.5, color: C.t3, marginTop: 4 }}>
+                  {c.entrenador} {c.email ? `· ${c.email}` : ""}
+                </div>
+              </div>
+              <EstadoCertBadge estado={c.estado} />
+              {c.archivo && (
+                <a href={c.archivo} target="_blank" rel="noreferrer"
+                  style={{ fontSize: 12, color: C.accent, fontWeight: 600, textDecoration: "none" }}>
+                  Ver documento
+                </a>
+              )}
+              <div style={{ display: "flex", gap: 8 }}>
+                <button
+                  onClick={() => revisar(c.id, "aprobada")}
+                  disabled={revisando === c.id || c.estado === "aprobada"}
+                  title="Aprobar certificación"
+                  style={{
+                    display: "flex", alignItems: "center", gap: 6, padding: "7px 12px", borderRadius: 8,
+                    border: `1px solid ${C.success}`, background: "transparent", color: C.success,
+                    fontSize: 12, fontWeight: 700, cursor: c.estado === "aprobada" ? "default" : "pointer",
+                    opacity: c.estado === "aprobada" ? .5 : 1,
+                  }}>
+                  <IcoCheck /> Aprobar
+                </button>
+                <button
+                  onClick={() => revisar(c.id, "rechazada")}
+                  disabled={revisando === c.id || c.estado === "rechazada"}
+                  title="Rechazar certificación"
+                  style={{
+                    display: "flex", alignItems: "center", gap: 6, padding: "7px 12px", borderRadius: 8,
+                    border: `1px solid ${C.danger}`, background: "transparent", color: C.danger,
+                    fontSize: 12, fontWeight: 700, cursor: c.estado === "rechazada" ? "default" : "pointer",
+                    opacity: c.estado === "rechazada" ? .5 : 1,
+                  }}>
+                  <IcoX /> Rechazar
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ═════════════════════════════════════════════════════════════════════════════
 // COMPONENTE PRINCIPAL
 // ═════════════════════════════════════════════════════════════════════════════
@@ -964,6 +1101,7 @@ export default function OwnerStaff() {
         {[
           { v: "staff",    label: "Con acceso al sistema" },
           { v: "personal", label: "Personal operativo" },
+          { v: "certificaciones", label: "Certificaciones" },
         ].map(({ v, label }) => (
           <button key={v} onClick={() => setTab(v)}
             style={{
@@ -981,6 +1119,8 @@ export default function OwnerStaff() {
           sucursalesDestino={sucursalesDestino}
           puedeTrasladar={sucursalesDestino.length > 1}
         />
+      ) : tab === "certificaciones" ? (
+        <CertificacionesSection />
       ) : (
       <>
       {/* Toolbar */}

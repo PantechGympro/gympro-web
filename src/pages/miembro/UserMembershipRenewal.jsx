@@ -333,9 +333,9 @@ export default function UserMembershipRenewal() {
                     background: "var(--bg-input)", fontSize: 12, color: "var(--text-secondary)",
                   }}>
                     <FiCalendar size={11} />
-                    {plan.duracion_meses === 1 ? "1 mes" : `${plan.duracion_meses} meses`}
+                    {plan.etiqueta_duracion || (plan.duracion_meses === 1 ? "1 mes" : `${plan.duracion_meses} meses`)}
                     {" · "}
-                    {fmt(plan.precio / plan.duracion_meses)}/mes
+                    {(plan.unidad_duracion ?? "meses") === "meses" && `${fmt(plan.precio / plan.duracion_meses)}/mes`}
                   </div>
 
                   {plan.ahorro > 0 && (
@@ -353,7 +353,7 @@ export default function UserMembershipRenewal() {
                     </p>
                   ) : (
                     <p style={{ fontSize: 13, color: "var(--text-secondary)", margin: 0 }}>
-                      Acceso completo al gimnasio durante {plan.duracion_meses === 1 ? "1 mes" : `${plan.duracion_meses} meses`}.
+                      Acceso completo al gimnasio durante {plan.etiqueta_duracion || (plan.duracion_meses === 1 ? "1 mes" : `${plan.duracion_meses} meses`)}.
                     </p>
                   )}
 
@@ -476,7 +476,7 @@ export default function UserMembershipRenewal() {
 
           <div style={{ padding: "20px 24px" }}>
             <Row label="Plan" value={selectedPlan.nombre} />
-            <Row label="Duración" value={selectedPlan.duracion_meses === 1 ? "1 mes" : `${selectedPlan.duracion_meses} meses`} />
+            <Row label="Duración" value={selectedPlan.etiqueta_duracion || (selectedPlan.duracion_meses === 1 ? "1 mes" : `${selectedPlan.duracion_meses} meses`)} />
             <Row label="Método" value={metodos.find(m => m.id === selectedMethod)?.label || selectedMethod} />
             {selectedPlan.ahorro > 0 && (
               <Row label="Ahorro incluido" value={`- ${fmt(selectedPlan.ahorro)}`} valueColor="#4ade80" />

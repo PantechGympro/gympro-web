@@ -13,13 +13,18 @@
  * todavía (ver NOTICE.md si se agrega ese dato más adelante y se quiere
  * vendorizar también el modelo femenino).
  *
- * Color = VOLUMEN DE TRABAJO relativo (getMuscleGroupWork), igual que en
- * v1/v2: cada músculo se "ilumina" (se acerca al rojo) conforme más se
- * entrena su grupo canónico en relación con el grupo más trabajado del
- * periodo. El sistema de RANGOS/medallas (bronce/plata/oro/platino) por
- * volumen ABSOLUTO acumulado sigue siendo un canal visual separado (chip
- * debajo de la silueta), por la misma razón de siempre: mezclar dos
- * escalas en un solo color confunde más de lo que ayuda.
+ * Color = VOLUMEN DE TRABAJO ABSOLUTO acumulado (getMuscleGroupWork): cada
+ * músculo se "ilumina" (se acerca al rojo) conforme se acumula volumen real
+ * en su grupo canónico, en la MISMA escala que los RANGOS/medallas de abajo
+ * (bronce/plata/oro/platino) -- llegar a Platino ya es intensidad 1.0
+ * (completamente iluminado). Antes el color era relativo al grupo MÁS
+ * trabajado del periodo, lo que hacía que un solo entrenamiento (el único
+ * dato que hubiera) resultara siempre "el más trabajado" = intensidad 1.0,
+ * como si una sola sesión ya fuera entrenamiento completo de ese músculo
+ * (retro de Miguel 29/nov: "no sería normal que con un entrenamiento de un
+ * día se iluminen las regiones de una vez, debería ser progresivo acorde al
+ * tiempo de entrenamiento real"). Con la escala absoluta, el color y la
+ * medalla cuentan la misma historia y ya no pueden contradecirse entre sí.
  *
  * Los 23 músculos de `Body` se reducen a los mismos 6 grupos canónicos del
  * backend (Piernas, Pecho, Espalda, Hombros, Brazos, Core) vía
@@ -34,9 +39,11 @@ import { getMuscleGroupWork } from "../../api/workouts";
 import Body from "./body-anatomy/Body";
 
 // ───────────────────────── Escala de color por intensidad ─────────────────
-// 0 = sin trabajo registrado (color base/neutro) → 1 = el grupo más
-// trabajado del periodo (color cálido). Interpolación lineal en dos tramos
-// para que el punto medio sea un color intermedio reconocible (ámbar).
+// Función pura: 0 = sin trabajo (color base/neutro) → 1 = volumen absoluto
+// acumulado ya alcanzó el tope de RANGOS (Platino, color cálido) -- quién
+// calcula ese 0..1 es progresoAbsoluto(), más abajo. Interpolación lineal en
+// dos tramos para que el punto medio sea un color intermedio reconocible
+// (ámbar).
 const STOP_BASE  = [51, 65, 85];     // #334155 slate-700 (sin datos / bajo)
 const STOP_MID   = [245, 158, 11];   // #F59E0B amber-500 (trabajo moderado)
 const STOP_HOT   = [220, 38, 38];    // #DC2626 red-600   (trabajo intenso)
@@ -68,18 +75,47 @@ const GROUP_SLUG_MAP = {
   Core: ["abs", "obliques"],
 };
 
+// ───────────────────────── Rangos / medallas ───────────────────────────────
+// Por VOLUMEN ABSOLUTO acumulado en el periodo — representa "cuánto has
+// entrenado este músculo en total", para que tenga sentido como logro
+// aunque entrenes todo parejo. El color del mapa (progresoAbsoluto, más
+// abajo) usa estos mismos umbrales como única fuente de verdad. Umbrales de
+// arranque, pendientes de calibrar con datos reales de uso.
+const RANGOS = [
+  { id: "platino", nombre: "Platino", min: 12000, color: "#93C5FD" },
+  { id: "oro",      nombre: "Oro",     min: 5000,  color: "#FBBF24" },
+  { id: "plata",    nombre: "Plata",   min: 1500,  color: "#CBD5E1" },
+  { id: "bronce",   nombre: "Bronce",  min: 300,   color: "#D97706" },
+];
+function rangoDe(volumen) {
+  return RANGOS.find((r) => (volumen || 0) >= r.min) || null;
+}
+
+/** Progreso 0..1 de UN grupo según su volumen ABSOLUTO acumulado, en la
+ *  misma escala que RANGOS (bronce=0.25, plata=0.5, oro=0.75, platino=1.0,
+ *  interpolado linealmente entre escalones) -- una sola fuente de verdad
+ *  para el color del mapa Y la medalla, calibrada una sola vez. */
+function progresoAbsoluto(volumen) {
+  const v = Math.max(0, volumen || 0);
+  if (v <= 0) return 0;
+  // (volumen, intensidad) de menor a mayor: (0,0), (bronce,.25), (plata,.5),
+  // (oro,.75), (platino,1) -- RANGOS ya viene ordenado de mayor a menor.
+  const escalones = [[0, 0], ...[...RANGOS].reverse().map((r, i) => [r.min, (i + 1) / RANGOS.length])];
+  for (let i = 1; i < escalones.length; i++) {
+    const [v0, t0] = escalones[i - 1];
+    const [v1, t1] = escalones[i];
+    if (v <= v1) return t0 + (t1 - t0) * ((v - v0) / (v1 - v0));
+  }
+  return 1;
+}
+
 /** Normaliza la respuesta de getMuscleGroupWork a { grupo: intensidad 0..1 }. */
 function calcularIntensidades(grupos) {
   const porGrupo = {};
-  let max = 0;
-  for (const g of grupos || []) {
-    porGrupo[g.grupo] = g.volumen || 0;
-    if (g.volumen > max) max = g.volumen;
-  }
+  for (const g of grupos || []) porGrupo[g.grupo] = g.volumen || 0;
   const intensidades = {};
   for (const grupo of GRUPOS_CON_REGION) {
-    const vol = porGrupo[grupo] || 0;
-    intensidades[grupo] = max > 0 ? vol / max : 0;
+    intensidades[grupo] = progresoAbsoluto(porGrupo[grupo] || 0);
   }
   return intensidades;
 }
@@ -94,21 +130,6 @@ function construirDataSilueta(intensidades) {
     for (const slug of slugs) data.push({ slug, color });
   }
   return data;
-}
-
-// ───────────────────────── Rangos / medallas ───────────────────────────────
-// Por VOLUMEN ABSOLUTO acumulado en el periodo (no relativo al máximo, a
-// diferencia del color) — representa "cuánto has entrenado este músculo en
-// total", para que tenga sentido como logro aunque entrenes todo parejo.
-// Umbrales de arranque, pendientes de calibrar con datos reales de uso.
-const RANGOS = [
-  { id: "platino", nombre: "Platino", min: 12000, color: "#93C5FD" },
-  { id: "oro",      nombre: "Oro",     min: 5000,  color: "#FBBF24" },
-  { id: "plata",    nombre: "Plata",   min: 1500,  color: "#CBD5E1" },
-  { id: "bronce",   nombre: "Bronce",  min: 300,   color: "#D97706" },
-];
-function rangoDe(volumen) {
-  return RANGOS.find((r) => (volumen || 0) >= r.min) || null;
 }
 
 const S = {
@@ -193,21 +214,21 @@ export default function MuscleMap2D() {
 
           <div style={S.leyenda}>
             <div style={S.leyendaBarra} />
-            <span style={S.leyendaTexto}>Menos trabajado → Más trabajado (relativo a tu grupo más trabajado)</span>
+            <span style={S.leyendaTexto}>Sin trabajo → Completamente entrenado (volumen acumulado, misma escala que tu rango)</span>
           </div>
 
           {/* Rangos/medallas por grupo: logro por volumen ABSOLUTO acumulado,
-              independiente de cómo se vea el color (que es relativo). */}
+              misma escala que ahora usa el color del mapa de arriba. */}
           <div style={S.rangos}>
             {GRUPOS_CON_REGION.map((grupo) => {
               const vol = volumenPorGrupo[grupo] || 0;
               const rango = rangoDe(vol);
               return (
                 <div key={grupo} style={S.rangoChip} title={`${grupo}: ${vol} kg acumulados`}>
-                  {/* El punto usa el color de intensidad del mapa (escala relativa,
-                      "qué tan iluminado" se ve ese grupo ahora mismo); el ícono de
-                      medalla usa el color de rango (escala absoluta, logro
-                      acumulado) — son dos cosas distintas a propósito. */}
+                  {/* El punto usa el color de intensidad del mapa y el ícono de
+                      medalla el color fijo de su rango -- ambos derivan del
+                      mismo volumen absoluto (progresoAbsoluto/rangoDe), así
+                      que siempre avanzan juntos: ya no pueden contradecirse. */}
                   <span style={{ ...S.rangoDot, background: colorPorIntensidad(intensidades[grupo] || 0) }} />
                   <FiAward size={12} color={rango ? rango.color : "var(--text-secondary)"} />
                   <span style={S.rangoTexto}>

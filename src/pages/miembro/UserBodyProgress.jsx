@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import { 
   FiHeart, FiAlertCircle, FiCheckCircle, FiActivity, FiTrendingUp, 
@@ -10,6 +10,7 @@ import MuscleMap2D from "../../components/miembro/MuscleMap2D";
 import TrabajoPorGrupo from "../../components/miembro/TrabajoPorGrupo";
 import { SERIES_GRAFICO } from "../../components/compartido/InfoGrafico";
 import UserHealthUpdate from "./UserHealthUpdate";
+import UserMedicalUpdate from "./UserMedicalUpdate";
 import "../../css/CSSUnificado.css";
 
 // ============ CONSTANTES Y CONFIGURACIONES ============
@@ -458,9 +459,11 @@ const RecomendacionCard = ({ recomendacion, idx }) => (
 // ============ COMPONENTE PRINCIPAL ============
 export default function UserHealthProgress() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [user, setUser] = useState(null);
   const [, setSelectedGender] = useState("female");
   const [showUpdate, setShowUpdate] = useState(false);   // modal "Actualizar Datos"
+  const [showMedicalUpdate, setShowMedicalUpdate] = useState(false);   // modal "Información Médica" (Fix 15)
   const [bodyMetrics, setBodyMetrics] = useState({
     peso: { actual: 0, inicial: 0, meta: 0 },
     grasaCorporal: { actual: 0, inicial: 0, meta: 0 },
@@ -480,7 +483,11 @@ export default function UserHealthProgress() {
   const [nutricion, setNutricion] = useState({ tienePlan: false, planes: 0, planActual: null });
   // Cuándo se midió por última vez, para avisar sin obligar a medirse a diario.
   const [medicion, setMedicion] = useState(null);
-  const [activeTab, setActiveTab] = useState("progress");
+  // Fix 12 (2026-11-28): /user/health y /user/progress renderizan el mismo
+  // componente -- sin esto, el badge de completitud siempre mandaba al
+  // miembro a la pestaña "Progreso" por defecto, aunque el pendiente que
+  // tocó (p. ej. "Condiciones médicas") viva en la pestaña "Salud".
+  const [activeTab, setActiveTab] = useState(location.pathname === "/user/health" ? "health" : "progress");
 
   useEffect(() => {
     const storedUser = localStorage.getItem("user");
@@ -859,15 +866,30 @@ export default function UserHealthProgress() {
                     </div>
                   </motion.div>
 
-                  {/* Perfil médico del onboarding */}
-                  {(healthData.condicionesMedicas?.length > 0 || healthData.alergias?.length > 0 || healthData.medicamentos?.length > 0 || healthData.lesiones?.length > 0) && (
-                    <motion.div className="chart-card" initial={{ opacity:0 }} animate={{ opacity:1 }} style={{ marginBottom:20 }}>
-                      <div className="chart-header">
-                        <h3 style={{ display:'flex', alignItems:'center', gap:8 }}>
-                          <FiHeart style={{ color: COLOR_CONDICIONES }} /> Perfil Médico
-                        </h3>
-                        <span style={{ fontSize:12, color:'var(--text-secondary)' }}>Datos del cuestionario inicial</span>
-                      </div>
+                  {/* Perfil médico -- Fix 15 (2026-11-28): antes esta tarjeta
+                      entera desaparecia si el miembro no tenia NADA capturado
+                      (se llenaba solo desde el cuestionario de onboarding), asi
+                      que en la web no habia ninguna forma de registrar esta
+                      informacion despues. Ahora siempre se muestra, con un
+                      estado vacio y un boton "Editar" que abre el formulario
+                      nuevo (mismo contrato que ya usa la app movil). */}
+                  <motion.div className="chart-card" initial={{ opacity:0 }} animate={{ opacity:1 }} style={{ marginBottom:20 }}>
+                    <div className="chart-header">
+                      <h3 style={{ display:'flex', alignItems:'center', gap:8 }}>
+                        <FiHeart style={{ color: COLOR_CONDICIONES }} /> Perfil Médico
+                      </h3>
+                      <button
+                        onClick={() => setShowMedicalUpdate(true)}
+                        style={{
+                          display:'flex', alignItems:'center', gap:6, padding:'6px 14px',
+                          background:'transparent', border:'1px solid var(--border-dark)', borderRadius:8,
+                          color:'var(--accent)', fontWeight:600, fontSize:12.5, cursor:'pointer',
+                        }}
+                      >
+                        <FiEdit2 size={13} /> Editar
+                      </button>
+                    </div>
+                    {(healthData.condicionesMedicas?.length > 0 || healthData.alergias?.length > 0 || healthData.medicamentos?.length > 0 || healthData.lesiones?.length > 0) ? (
                       <div style={{ padding:'20px', display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(240px,1fr))', gap:16 }}>
                         {[
                           { label:"Condiciones médicas", items:healthData.condicionesMedicas, color:COLOR_CONDICIONES, icon:<FiActivity /> },
@@ -887,8 +909,14 @@ export default function UserHealthProgress() {
                           </div>
                         ))}
                       </div>
-                    </motion.div>
-                  )}
+                    ) : (
+                      <div style={{ padding:'20px' }}>
+                        <p style={{ fontSize:13, color:'var(--text-secondary)', fontStyle:'italic', margin:0 }}>
+                          Sin información médica registrada. Toca "Editar" para añadirla (es opcional).
+                        </p>
+                      </div>
+                    )}
+                  </motion.div>
 
                   {/* Recomendaciones Generales y Personalizadas */}
                   <div className="charts-row" style={{ marginTop: '0', gap: '20px' }}>
@@ -1133,6 +1161,15 @@ export default function UserHealthProgress() {
             <UserHealthUpdate
               asModal
               onClose={() => setShowUpdate(false)}
+              onSaved={fetchAllData}
+            />
+          )}
+
+          {/* Modal: Información Médica (Fix 15) */}
+          {showMedicalUpdate && (
+            <UserMedicalUpdate
+              asModal
+              onClose={() => setShowMedicalUpdate(false)}
               onSaved={fetchAllData}
             />
           )}

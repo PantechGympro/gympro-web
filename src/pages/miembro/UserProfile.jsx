@@ -1,4 +1,5 @@
 import { mensajeAmigable } from "../../utils/errores";
+import { EVENTO_PERFIL_COMPLETITUD } from "../../components/compartido/PerfilCompletoBadge";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -101,9 +102,14 @@ function StatPill({ icon, value, label, color }) {
 }
 
 /* ── Niveles / objetivos ─── */
-const NIVELES    = ["Principiante", "Intermedio", "Avanzado"];
-const GENEROS    = ["Masculino", "Femenino", "Otro", "Prefiero no decir"];
-const OBJETIVOS  = ["Perder peso", "Ganar músculo", "Mantener peso", "Mejorar resistencia", "Flexibilidad"];
+const NIVELES        = ["Principiante", "Intermedio", "Avanzado"];
+const GENEROS        = ["Masculino", "Femenino", "Otro", "Prefiero no decir"];
+const OBJETIVOS      = ["Perder peso", "Ganar músculo", "Mantener peso", "Mejorar resistencia", "Flexibilidad"];
+// Fix 14 (2026-11-28): mismas opciones que ya usa el Selector del perfil en
+// gympro-mobile (app/(member)/(tabs)/profile.tsx) -- se repiten literal para
+// que el valor guardado se vea y edite igual desde cualquier plataforma.
+const DISPONIBILIDAD = ["Mañanas", "Tardes", "Noches", "Fines de semana", "Flexible"];
+const UNIDADES       = ["Métrico (kg, cm)", "Imperial (lb, in)"];
 
 export default function UserProfile() {
   const navigate    = useNavigate();
@@ -162,6 +168,11 @@ export default function UserProfile() {
       if (!res.ok) throw new Error((await res.json()).error || "Error al guardar");
       setProfile(edited);
       setIsEditing(false);
+      // Fix 12 (2026-11-28): el indicador de completitud (badge flotante)
+      // vive aparte en Layout.jsx y antes solo se cargaba una vez al
+      // montar -- sin este evento, guardar objetivo/disponibilidad/unidad
+      // de medida aqui nunca se veia reflejado en el %.
+      window.dispatchEvent(new CustomEvent(EVENTO_PERFIL_COMPLETITUD));
       // Sync name/email to localStorage so Sidebar initials update immediately
       const u = JSON.parse(localStorage.getItem("user") || "{}");
       u.nombre = edited.nombre; u.email = edited.email;
@@ -522,6 +533,61 @@ export default function UserProfile() {
                         {profile.nivelExperiencia && (
                           <span style={{ width:8, height:8, borderRadius:"50%", background: levelColor[nivel], flexShrink:0 }}/>
                         )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Fix 14 (2026-11-28): Disponibilidad y Unidad de medida --
+                    ya existian en el backend (SCRUM-102, cuentan para el
+                    indicador de completitud) y en el perfil de la app
+                    movil, pero faltaban en la web: un miembro que solo usa
+                    la web no podia llegar nunca al 100% de su perfil. */}
+                <div style={{ display:"flex", alignItems:"flex-start", gap:12, padding:"14px 16px",
+                  borderRadius:10, background:"var(--bg-input)", border:"1px solid var(--border)" }}>
+                  <div style={{ width:34, height:34, borderRadius:8, flexShrink:0,
+                    background:"rgba(34,197,94,.12)", color:"#22c55e",
+                    display:"flex", alignItems:"center", justifyContent:"center" }}>
+                    <FiCalendar size={15}/>
+                  </div>
+                  <div style={{ flex:1 }}>
+                    <div style={{ fontSize:11, fontWeight:600, textTransform:"uppercase",
+                      letterSpacing:".05em", color:"var(--text-secondary)", marginBottom:4 }}>Disponibilidad</div>
+                    {isEditing ? (
+                      <select value={edited.diasDisponibles || ""} onChange={e=>change("diasDisponibles",e.target.value)}
+                        style={{ width:"100%", padding:"6px 10px", background:"var(--bg-card)",
+                          border:"1px solid var(--accent)", borderRadius:7, color:"var(--text-primary)", fontSize:14 }}>
+                        <option value="">Sin especificar</option>
+                        {withCurrent(DISPONIBILIDAD, edited.diasDisponibles).map(d=><option key={d} value={d}>{d}</option>)}
+                      </select>
+                    ) : (
+                      <div style={{ fontSize:14, fontWeight:500, color: profile.diasDisponibles ? "var(--text-primary)" : "var(--text-secondary)" }}>
+                        {profile.diasDisponibles || "Sin especificar"}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div style={{ display:"flex", alignItems:"flex-start", gap:12, padding:"14px 16px",
+                  borderRadius:10, background:"var(--bg-input)", border:"1px solid var(--border)" }}>
+                  <div style={{ width:34, height:34, borderRadius:8, flexShrink:0,
+                    background:"rgba(6,182,212,.12)", color:"#06b6d4",
+                    display:"flex", alignItems:"center", justifyContent:"center" }}>
+                    <FiActivity size={15}/>
+                  </div>
+                  <div style={{ flex:1 }}>
+                    <div style={{ fontSize:11, fontWeight:600, textTransform:"uppercase",
+                      letterSpacing:".05em", color:"var(--text-secondary)", marginBottom:4 }}>Unidad de medida</div>
+                    {isEditing ? (
+                      <select value={edited.unidadMedida || ""} onChange={e=>change("unidadMedida",e.target.value)}
+                        style={{ width:"100%", padding:"6px 10px", background:"var(--bg-card)",
+                          border:"1px solid var(--accent)", borderRadius:7, color:"var(--text-primary)", fontSize:14 }}>
+                        <option value="">Sin especificar</option>
+                        {withCurrent(UNIDADES, edited.unidadMedida).map(u=><option key={u} value={u}>{u}</option>)}
+                      </select>
+                    ) : (
+                      <div style={{ fontSize:14, fontWeight:500, color: profile.unidadMedida ? "var(--text-primary)" : "var(--text-secondary)" }}>
+                        {profile.unidadMedida || "Sin especificar"}
                       </div>
                     )}
                   </div>

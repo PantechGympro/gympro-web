@@ -12,7 +12,7 @@ import {
   FiShoppingCart, FiCpu, FiPieChart, FiChevronDown,
   FiChevronLeft, FiChevronRight, FiGlobe, FiPackage, FiServer,
   FiMoreHorizontal, FiHelpCircle, FiMapPin, FiSearch, FiBriefcase, FiImage,
-  FiMenu, FiX, FiClock, FiCheckCircle,
+  FiMenu, FiX, FiClock, FiCheckCircle, FiHeart,
 } from "react-icons/fi";
 import { GiMuscleUp, GiMeal } from "react-icons/gi";
 // HU-45: para ocultar "Sucursales" a Administrador -- comparte el panel
@@ -110,6 +110,7 @@ export const MENUS = {
         { id: "training-hub", label: "Entrenamiento Personal", icon: <GiMuscleUp />   },
         { id: "workout-log",  label: "Registrar Entreno",      icon: <FiActivity />   },
         { id: "progress",     label: "Progreso Físico",        icon: <FiTrendingUp /> },
+        { id: "medical",      label: "Información Médica",     icon: <FiHeart />      },
         { id: "prediction",   label: "Mi Predicción",          icon: <FiCpu />        },
       ],
     },
@@ -181,13 +182,18 @@ export const MENUS = {
         { id: "tasks",    label: "Tareas",   icon: <FiClipboard />  },
       ],
     },
+    // Fix 10: antes había aquí un grupo "AI Analytics" (Vista General,
+    // Finanzas y Flujo, Tipos de Clientes, Predicción de Peso) -- se quitó:
+    // no aporta a las funciones de mostrador de Recepción y ya existe para
+    // Propietario/Administrador (y, segmentación/predicción, Entrenador).
+    // En su lugar gana Reportes con automatización, igual que el
+    // Propietario, solo que sin poder mandarlo a un correo que no sea
+    // Propietario/Administrador (ver SelectorDestinatarios).
     {
-      id: "rec-ai", label: "AI Analytics", icon: <FiCpu />,
+      id: "rec-reportes-menu", label: "Reportes", icon: <FiFileText />,
       children: [
-        { id: "rec-analytics", label: "Vista General",      icon: <FiBarChart2 />  },
-        { id: "rec-mapreduce", label: "Finanzas y Flujo",   icon: <FiPieChart />   },
-        { id: "rec-kmeans",    label: "Tipos de Clientes",  icon: <FiUsers />      },
-        { id: "rec-regresion", label: "Prediccion de Peso", icon: <FiTrendingUp /> },
+        { id: "rec-reportes",      label: "Reportes",            icon: <FiFileText /> },
+        { id: "rec-reportes-auto", label: "Automatizar reportes", icon: <FiClock />    },
       ],
     },
   ],
@@ -232,7 +238,7 @@ const FUNCION_POR_MODULO = {
   "ow-reportes": "reportes_pdf", "ow-reportes-auto": "reportes_pdf", reports: "reportes_pdf",
   "ow-kmeans": "analiticas_ia", "ow-regresion": "analiticas_ia",
   "ow-cancelaciones": "analiticas_ia", "ow-analytics": "analiticas_ia",
-  "rec-kmeans": "analiticas_ia", "rec-regresion": "analiticas_ia", "rec-analytics": "analiticas_ia",
+  "rec-reportes": "reportes_pdf", "rec-reportes-auto": "reportes_pdf",
   "trainer-kmeans": "analiticas_ia", "trainer-regresion": "analiticas_ia",
   // Miembro: la predicción de peso es una analítica con IA (el API responde 402 si el plan no la incluye).
   prediction: "analiticas_ia",
