@@ -1,11 +1,15 @@
 /**
  * api/perfilPublico.js — Fotos y testimonios que el gimnasio publica en la
- * pagina comercial (ver web/src/pages/owner_gym/OwnerPerfilPublico.jsx y
+ * pagina comercial (ver web/src/components/perfilPublico/TestimoniosPanel.jsx,
+ * web/src/pages/owner_gym/OwnerPerfilPublico.jsx y
  * api/app/routes/owner_gym/perfil_publico.py).
  *
- * Cliente autenticado (Propietario/Administrador) -- no confundir con
- * api/landing.js, que es el cliente PUBLICO (sin token) que usa la propia
- * landing para mostrar lo que aqui se sube.
+ * Cliente autenticado -- no confundir con api/landing.js, que es el
+ * cliente PUBLICO (sin token) que usa la propia landing para mostrar lo
+ * que aqui se sube. Las imagenes siguen siendo solo Propietario/
+ * Administrador (el backend responde 403 a cualquier otro rol); los
+ * testimonios estan abiertos a cualquier rol del gimnasio desde el
+ * 2026-11-30 (ver docstring de perfil_publico.py).
  */
 import axios from "axios";
 

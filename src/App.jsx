@@ -86,6 +86,7 @@ const TrainerRoutines          = lazy(() => import("./pages/entrenador/TrainerRo
 const TrainerReports           = lazy(() => import("./pages/entrenador/TrainerReports"));
 const TrainerMessages          = lazy(() => import("./pages/entrenador/TrainerMessages"));
 const TrainerProfile           = lazy(() => import("./pages/entrenador/TrainerProfile"));
+const MiTestimonio             = lazy(() => import("./pages/compartido/MiTestimonio"));
 const TrainerRequests          = lazy(() => import("./pages/entrenador/TrainerRequests"));
 const TrainerDiets             = lazy(() => import("./pages/entrenador/TrainerDiets"));
 const ReceptionistDashboard    = lazy(() => import("./pages/recepcionista/ReceptionistDashboard"));
@@ -217,6 +218,7 @@ function App() {
             <Route path="/user/pos"          element={<PointOfSale />} />
             <Route path="/user/training"     element={<MembresiaGate servicio="tus entrenamientos"><UserTraining /></MembresiaGate>} />
             <Route path="/complete-profile"  element={<CompleteProfile />} />
+            <Route path="/user/testimonios"  element={<MiTestimonio />} />
           </Route>
 
           {/* 4. RUTAS ENTRENADOR */}
@@ -234,6 +236,7 @@ function App() {
             <Route path="/trainer/requests"          element={<TrainerRequests />} />
             <Route path="/trainer/verificar-sucursal"  element={<VerificarMiembro />} />
             <Route path="/trainer/messages"          element={<TrainerMessages />} />
+            <Route path="/trainer/testimonios"       element={<MiTestimonio />} />
           </Route>
 
           {/* 5. RUTAS RECEPCIONISTA */}
@@ -257,6 +260,7 @@ function App() {
                 que el Propietario -- ver OwnerReportes(Automaticos).jsx. */}
             <Route path="/receptionist/reportes"      element={<OwnerReportes />} />
             <Route path="/receptionist/reportes-automaticos" element={<OwnerReportesAutomaticos />} />
+            <Route path="/receptionist/testimonios"   element={<MiTestimonio />} />
           </Route>
 
           {/* 6. RUTAS SUPERADMIN */}

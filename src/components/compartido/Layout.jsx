@@ -66,6 +66,7 @@ export const ROUTE_MAP = {
     "/trainer/verificar-sucursal": "verificar-sucursal",
     "/trainer/trainer-kmeans":    "trainer-kmeans",
     "/trainer/trainer-regresion": "trainer-regresion",
+    "/trainer/testimonios":      "testimonios",
   },
   receptionist: {
     "/receptionist-dashboard":    "rec-dashboard",
@@ -83,6 +84,7 @@ export const ROUTE_MAP = {
     "/receptionist/confirmar-pagos": "confirmar-pagos",
     "/receptionist/reportes":      "rec-reportes",
     "/receptionist/reportes-automaticos": "rec-reportes-auto",
+    "/receptionist/testimonios": "testimonios",
   },
   user: {
     "/user/dashboard":    "dashboard",
@@ -101,6 +103,7 @@ export const ROUTE_MAP = {
     "/user/prediction":   "prediction",
     "/user/training":     "training-hub",
     "/user-medical-update": "medical",
+    "/user/testimonios":  "testimonios",
   },
   superadmin: {
     "/superadmin":                 "sa-dashboard",
@@ -156,6 +159,7 @@ export const NAV_MAP = {
     "verificar-sucursal": "/trainer/verificar-sucursal",
     "trainer-kmeans":    "/trainer/trainer-kmeans",
     "trainer-regresion": "/trainer/trainer-regresion",
+    testimonios:         "/trainer/testimonios",
   },
   receptionist: {
     "rec-dashboard": "/receptionist-dashboard",
@@ -173,6 +177,7 @@ export const NAV_MAP = {
     "confirmar-pagos": "/receptionist/confirmar-pagos",
     "rec-reportes":      "/receptionist/reportes",
     "rec-reportes-auto": "/receptionist/reportes-automaticos",
+    testimonios:         "/receptionist/testimonios",
   },
   user: {
     dashboard:     "/user/dashboard",
@@ -189,6 +194,7 @@ export const NAV_MAP = {
     prediction:     "/user/prediction",
     "training-hub": "/user/training",
     medical:        "/user-medical-update",
+    testimonios:    "/user/testimonios",
   },
   superadmin: {
     "sa-dashboard":    "/superadmin",
