@@ -2,17 +2,21 @@
  * pages/owner_gym/OwnerPerfilPublico.jsx — Fotos y testimonios que el
  * gimnasio muestra en la pagina comercial publica de GymPro (Landing.jsx).
  *
- * Accesible a Propietario y Administrador, igual que "Perfil del Gym"
- * (OwnerProfile.jsx) -- aqui no hay dinero de por medio como en
+ * Fotos: accesible a Propietario y Administrador, igual que "Perfil del
+ * Gym" (OwnerProfile.jsx) -- aqui no hay dinero de por medio como en
  * OwnerPagos.jsx/HU-50, asi que no se restringe a solo Propietario.
+ *
+ * Testimonios: la sección (lista + form) vive en
+ * components/perfilPublico/TestimoniosPanel.jsx, compartida con
+ * pages/compartido/MiTestimonio.jsx (Entrenador/Recepcionista/Miembro,
+ * que no administran Fotos pero sí pueden dejar su testimonio -- ver HU
+ * "testimonios para todos los roles", 2026-11-30).
  */
 import { useEffect, useState, useRef } from "react";
 import Swal from "sweetalert2";
-import { FiImage, FiTrash2, FiUpload, FiStar, FiMessageSquare, FiPlus } from "react-icons/fi";
-import {
-  getImagenesPropias, subirImagen, eliminarImagen,
-  getTestimoniosPropios, crearTestimonio, eliminarTestimonio,
-} from "../../api/perfilPublico";
+import { FiImage, FiTrash2, FiUpload } from "react-icons/fi";
+import { getImagenesPropias, subirImagen, eliminarImagen } from "../../api/perfilPublico";
+import TestimoniosPanel from "../../components/perfilPublico/TestimoniosPanel";
 
 const getSwalTheme = () => {
   const s = getComputedStyle(document.documentElement);
@@ -37,49 +41,19 @@ const S = {
   delBtn: { position: "absolute", top: 6, right: 6, width: 26, height: 26, borderRadius: 999, border: "none", background: "rgba(0,0,0,.55)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" },
   uploadBtn: { display: "inline-flex", alignItems: "center", gap: 8, padding: "9px 18px", background: "var(--accent-dim)", border: "1px solid var(--border-hover)", borderRadius: 8, color: "var(--accent)", cursor: "pointer", fontSize: 13.5, fontWeight: 600 },
   countHint: { fontSize: 12, color: "var(--text-tertiary,#64748b)", marginTop: 4 },
-  label: { display: "block", fontSize: 12, fontWeight: 600, textTransform: "uppercase", letterSpacing: ".05em", color: "var(--text-secondary,#94a3b8)", marginBottom: 6 },
-  input: { width: "100%", padding: "10px 14px", background: "var(--bg-main)", border: "1px solid var(--border,rgba(255,255,255,.12))", borderRadius: 8, color: "var(--text-primary,#f1f5f9)", fontSize: 14, outline: "none", boxSizing: "border-box" },
-  field: { marginBottom: 14 },
-  row:   { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 },
-  stars: { display: "flex", gap: 4 },
-  starBtn: (activa) => ({ background: "none", border: "none", cursor: "pointer", padding: 2, color: activa ? "var(--warning)" : "var(--text-tertiary,#64748b)", fontSize: 18, lineHeight: 1 }),
-  btnPrimary: { display: "inline-flex", alignItems: "center", gap: 8, padding: "10px 20px", background: "var(--accent)", border: "none", borderRadius: 8, color: "var(--text-on-accent,#fff)", cursor: "pointer", fontSize: 14, fontWeight: 600, marginTop: 6 },
-  testimonioCard: { border: "1px solid var(--border)", borderRadius: 10, padding: "14px 16px", marginBottom: 10, position: "relative" },
-  testimonioTexto: { fontSize: 13.5, color: "var(--text-primary)", margin: "6px 0 8px", lineHeight: 1.5 },
-  testimonioAutor: { fontSize: 12.5, fontWeight: 700, color: "var(--text-primary)" },
-  testimonioCargo: { fontSize: 12, color: "var(--text-secondary,#94a3b8)" },
-  testimonioDel: { position: "absolute", top: 12, right: 12, background: "none", border: "none", color: "var(--text-tertiary,#64748b)", cursor: "pointer" },
   empty: { fontSize: 13, color: "var(--text-tertiary,#64748b)", fontStyle: "italic", marginBottom: 14 },
 };
 
-function Estrellas({ valor }) {
-  if (!valor) return null;
-  return (
-    <span style={{ ...S.stars, marginBottom: 2 }}>
-      {[1, 2, 3, 4, 5].map((n) => (
-        <FiStar key={n} style={{ color: n <= valor ? "var(--warning)" : "var(--border)" }} size={13} fill={n <= valor ? "currentColor" : "none"} />
-      ))}
-    </span>
-  );
-}
-
 export default function OwnerPerfilPublico() {
-  const [imagenes,    setImagenes]    = useState([]);
-  const [testimonios, setTestimonios] = useState([]);
-  const [loading,     setLoading]     = useState(true);
-  const [subiendo,    setSubiendo]    = useState(false);
-  const [guardandoTestimonio, setGuardandoTestimonio] = useState(false);
+  const [imagenes, setImagenes] = useState([]);
+  const [loading,  setLoading]  = useState(true);
+  const [subiendo, setSubiendo] = useState(false);
   const fileInputRef = useRef(null);
-
-  const [form, setForm] = useState({ autor_nombre: "", autor_cargo: "", texto: "", calificacion: 5 });
 
   const cargar = () => {
     setLoading(true);
-    Promise.all([getImagenesPropias(), getTestimoniosPropios()])
-      .then(([imgRes, tesRes]) => {
-        setImagenes(imgRes.data || []);
-        setTestimonios(tesRes.data || []);
-      })
+    getImagenesPropias()
+      .then(({ data }) => setImagenes(data || []))
       .catch(() => {
         Swal.fire({ ...getSwalTheme(), title: "No se pudo cargar", text: "Intenta recargar la página.", icon: "error" });
       })
@@ -134,46 +108,6 @@ export default function OwnerPerfilPublico() {
     }
   };
 
-  const handleChangeForm = (e) => setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
-
-  const handleCrearTestimonio = async (e) => {
-    e.preventDefault();
-    if (!form.autor_nombre.trim() || !form.texto.trim()) {
-      Swal.fire({ ...getSwalTheme(), title: "Faltan datos", text: "El nombre y el testimonio son obligatorios.", icon: "warning" });
-      return;
-    }
-
-    setGuardandoTestimonio(true);
-    try {
-      const { data } = await crearTestimonio(form);
-      setTestimonios((prev) => [data, ...prev]);
-      setForm({ autor_nombre: "", autor_cargo: "", texto: "", calificacion: 5 });
-      Swal.fire({ ...getSwalTheme(), title: "¡Listo!", text: "Ya aparece en la página pública.", icon: "success", timer: 1800, showConfirmButton: false });
-    } catch (err) {
-      Swal.fire({
-        ...getSwalTheme(), title: "No se pudo guardar",
-        text: err.response?.data?.msg || "Intenta de nuevo.", icon: "error",
-      });
-    } finally {
-      setGuardandoTestimonio(false);
-    }
-  };
-
-  const handleBorrarTestimonio = async (t) => {
-    const confirm = await Swal.fire({
-      ...getSwalTheme(), title: "¿Quitar este testimonio?",
-      icon: "warning", showCancelButton: true, confirmButtonText: "Quitarlo", cancelButtonText: "Cancelar",
-    });
-    if (!confirm.isConfirmed) return;
-
-    try {
-      await eliminarTestimonio(t.id);
-      setTestimonios((prev) => prev.filter((x) => x.id !== t.id));
-    } catch {
-      Swal.fire({ ...getSwalTheme(), title: "No se pudo quitar", icon: "error" });
-    }
-  };
-
   if (loading) {
     return <div style={S.page}><p style={{ color: "var(--text-secondary)" }}>Cargando…</p></div>;
   }
@@ -222,57 +156,7 @@ export default function OwnerPerfilPublico() {
       </div>
 
       <div style={S.card}>
-        <h2 style={S.h2}><FiMessageSquare style={{ verticalAlign: "-2px", marginRight: 6 }} />Testimonios</h2>
-        <p style={S.h2sub}>Comparte lo que te han dicho tus socios o tu equipo — aparece tal cual lo escribas.</p>
-
-        {testimonios.length === 0 && <p style={S.empty}>Todavía no has agregado ningún testimonio.</p>}
-
-        {testimonios.map((t) => (
-          <div key={t.id} style={S.testimonioCard}>
-            <button style={S.testimonioDel} onClick={() => handleBorrarTestimonio(t)} title="Quitar testimonio">
-              <FiTrash2 size={14} />
-            </button>
-            <Estrellas valor={t.calificacion} />
-            <p style={S.testimonioTexto}>"{t.texto}"</p>
-            <div style={S.testimonioAutor}>{t.autor_nombre}</div>
-            {t.autor_cargo && <div style={S.testimonioCargo}>{t.autor_cargo}</div>}
-          </div>
-        ))}
-
-        <form onSubmit={handleCrearTestimonio} style={{ marginTop: 18, paddingTop: 18, borderTop: "1px solid var(--border)" }}>
-          <div style={S.row}>
-            <div style={S.field}>
-              <label style={S.label}>Nombre</label>
-              <input style={S.input} name="autor_nombre" value={form.autor_nombre} onChange={handleChangeForm} placeholder="Laura Méndez" maxLength={150} />
-            </div>
-            <div style={S.field}>
-              <label style={S.label}>Cargo (opcional)</label>
-              <input style={S.input} name="autor_cargo" value={form.autor_cargo} onChange={handleChangeForm} placeholder="Socia desde 2024" maxLength={150} />
-            </div>
-          </div>
-          <div style={S.field}>
-            <label style={S.label}>Testimonio</label>
-            <textarea
-              style={{ ...S.input, minHeight: 80, resize: "vertical", fontFamily: "inherit" }}
-              name="texto" value={form.texto} onChange={handleChangeForm}
-              placeholder="Qué le dirías a alguien que está pensando en inscribirse…"
-              maxLength={500}
-            />
-          </div>
-          <div style={S.field}>
-            <label style={S.label}>Calificación</label>
-            <div style={S.stars}>
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button type="button" key={n} style={S.starBtn(n <= form.calificacion)} onClick={() => setForm((f) => ({ ...f, calificacion: n }))}>
-                  <FiStar fill={n <= form.calificacion ? "currentColor" : "none"} />
-                </button>
-              ))}
-            </div>
-          </div>
-          <button type="submit" style={{ ...S.btnPrimary, opacity: guardandoTestimonio ? 0.7 : 1 }} disabled={guardandoTestimonio}>
-            <FiPlus /> {guardandoTestimonio ? "Guardando…" : "Agregar testimonio"}
-          </button>
-        </form>
+        <TestimoniosPanel />
       </div>
     </div>
   );
