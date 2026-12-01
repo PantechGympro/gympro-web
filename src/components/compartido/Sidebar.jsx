@@ -12,7 +12,7 @@ import {
   FiShoppingCart, FiCpu, FiPieChart, FiChevronDown,
   FiChevronLeft, FiChevronRight, FiGlobe, FiPackage, FiServer,
   FiMoreHorizontal, FiHelpCircle, FiMapPin, FiSearch, FiBriefcase, FiImage,
-  FiMenu, FiX, FiClock, FiCheckCircle, FiHeart,
+  FiMenu, FiX, FiClock, FiCheckCircle, FiHeart, FiMessageSquare,
 } from "react-icons/fi";
 import { GiMuscleUp, GiMeal } from "react-icons/gi";
 // HU-45: para ocultar "Sucursales" a Administrador -- comparte el panel
@@ -124,6 +124,7 @@ export const MENUS = {
       ],
     },
     { id: "profile", label: "Mi Perfil", icon: <FiUser /> },
+    { id: "testimonios", label: "Dejar un Testimonio", icon: <FiMessageSquare /> },
   ],
   trainer: [
     { id: "tr-dashboard", label: "Dashboard",    icon: <FiBarChart2 />    },
@@ -156,6 +157,7 @@ export const MENUS = {
     },
     { id: "reports", label: "Reportes",  icon: <FiBarChart2 /> },
     { id: "profile", label: "Mi Perfil", icon: <FiUser />      },
+    { id: "testimonios", label: "Dejar un Testimonio", icon: <FiMessageSquare /> },
   ],
   receptionist: [
     { id: "rec-dashboard", label: "Dashboard",      icon: <FiBarChart2 />    },
@@ -196,6 +198,7 @@ export const MENUS = {
         { id: "rec-reportes-auto", label: "Automatizar reportes", icon: <FiClock />    },
       ],
     },
+    { id: "testimonios", label: "Dejar un Testimonio", icon: <FiMessageSquare /> },
   ],
   superadmin: [
     { id: "sa-dashboard",    label: "Plataforma",      icon: <FiGlobe />        },
