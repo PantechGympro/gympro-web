@@ -63,6 +63,7 @@ export default function OwnerProfile() {
           email_contacto: data.email_contacto  || "",
           telefono:      data.telefono         || "",
           tipo_gimnasio: data.tipo_gimnasio    || "",
+          direccion:     data.direccion        || "",
           fecha_apertura: data.fecha_apertura  || "",
         });
       })
@@ -236,6 +237,17 @@ export default function OwnerProfile() {
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
             </select>
+          </div>
+
+          <div style={S.field}>
+            <label style={S.label}>Dirección</label>
+            <input
+              style={S.input} name="direccion" value={form.direccion || ""}
+              onChange={handleChange} placeholder="Calle, número, colonia, ciudad, código postal"
+            />
+            <p style={{ fontSize: 11, color: "var(--text-secondary)", margin: "4px 0 0" }}>
+              Se muestra en la página pública del gimnasio (Gimnasios que ya confían en nosotros).
+            </p>
           </div>
 
           <div style={S.field}>
