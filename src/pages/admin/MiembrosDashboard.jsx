@@ -468,7 +468,7 @@ export default function MiembrosDashboard() {
           <div className="input-dark-container with-icon">
             <SearchIcon />
             <input
-              placeholder="Buscar por nombre o email..."
+              placeholder="Buscar por nombre o ID..."
               value={searchTerm}
               onChange={handleSearchChange}
               className="search-input"

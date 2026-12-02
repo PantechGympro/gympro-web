@@ -76,13 +76,15 @@ export default function ReceptionistCheckin() {
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
-  // ── Filtro de búsqueda (nombre, correo o ID) ─────────────────────────────
+  // ── Filtro de búsqueda (nombre o ID) ─────────────────────────────────────
+  // El correo se saca a propósito (ene/2026): podía coincidir con el texto
+  // buscado y confundirse con una coincidencia real de nombre o número de
+  // socio.
   useEffect(() => {
     const q = search.toLowerCase().trim();
     setFiltered(q
       ? members.filter(m =>
           (m.nombre || "").toLowerCase().includes(q) ||
-          (m.email  || "").toLowerCase().includes(q) ||
           String(m.id_usuario_pg ?? "").includes(q)
         )
       : members
@@ -289,7 +291,7 @@ export default function ReceptionistCheckin() {
             }} />
             <input
               type="text"
-              placeholder="Buscar miembro por nombre, correo o ID..."
+              placeholder="Buscar miembro por nombre o ID..."
               value={search}
               onChange={e => setSearch(e.target.value)}
               style={{

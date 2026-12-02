@@ -1,6 +1,10 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { getTodosMovimientos, getCategoriasVentas, editarPago, eliminarPago } from "../../api/pagos";
+import {
+  getTodosMovimientos, getCategoriasVentas, editarPago, eliminarPago,
+  getDetallePago, reenviarRecibo, imprimirEnTerminal,
+} from "../../api/pagos";
+import { getMembresias } from "../../api/owner_gym";
 import { useToast } from "../../hooks/useToast";
 import SelectorFecha from "../../components/compartido/SelectorFecha";
 import "../../css/CSSUnificado.css";
@@ -22,6 +26,9 @@ const ReceiptIcon  = () => (<svg width="28" height="28" viewBox="0 0 24 24" fill
 const FilterIcon   = () => (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>);
 const EditIcon     = () => (<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>);
 const TrashIcon    = () => (<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>);
+const EyeIcon      = () => (<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>);
+const MailIcon     = () => (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 4h16v16H4z"/><path d="M4 6l8 7 8-7"/></svg>);
+const PrinterIcon  = () => (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><path d="M6 14h12v8H6z"/></svg>);
 
 /* ── Helpers ── */
 const MESES_CORTOS = [
@@ -96,7 +103,7 @@ function SkeletonCard() {
 }
 
 /* ── Tarjeta de movimiento ── */
-function MovimientoCard({ m, onEdit, onDelete }) {
+function MovimientoCard({ m, onEdit, onDelete, onViewDetail }) {
   const mc      = metodoStyle(m.metodo_pago);
   const icon    = metodoIcon(m.metodo_pago);
   const isVenta = m.tipo === "venta";
@@ -174,10 +181,16 @@ function MovimientoCard({ m, onEdit, onDelete }) {
         </div>
       </div>
 
-      {/* Corregir o eliminar -- solo pagos de membresía (ventas POS no se
-          tocan aquí: implican stock y otro flujo de reversión). */}
-      {!isVenta && (onEdit || onDelete) && (
+      {/* Ver detalle, corregir o eliminar -- solo pagos de membresía (ventas
+          POS no se tocan aquí: implican stock y otro flujo de reversión). */}
+      {!isVenta && (onViewDetail || onEdit || onDelete) && (
         <div style={{ display: "flex", gap: 6, justifyContent: "flex-end", paddingTop: 12, marginTop: 10, borderTop: "1px solid var(--border)" }}>
+          {onViewDetail && (
+            <button onClick={() => onViewDetail(m)}
+              style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 8, border: "1px solid var(--border)", background: "transparent", color: "var(--text-secondary)", fontSize: 11.5, fontWeight: 600, cursor: "pointer" }}>
+              <EyeIcon /> Detalle
+            </button>
+          )}
           {onEdit && (
             <button onClick={() => onEdit(m)}
               style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 8, border: "1px solid var(--border)", background: "transparent", color: "var(--text-secondary)", fontSize: 11.5, fontWeight: 600, cursor: "pointer" }}>
@@ -305,6 +318,114 @@ function EditarPagoModal({ pago, onClose, onSaved, toast }) {
   );
 }
 
+/* ── Modal: detalle ampliado de un pago de membresía ── */
+function DetallePagoModal({ m, onClose, toast }) {
+  const [detalle,     setDetalle]     = useState(null);
+  const [loading,     setLoading]     = useState(false);
+  const [reenviando,  setReenviando]  = useState(false);
+  const [imprimiendo, setImprimiendo] = useState(false);
+
+  useEffect(() => {
+    if (!m) { setDetalle(null); return; }
+    setLoading(true);
+    getDetallePago(m.id)
+      .then(setDetalle)
+      .catch(() => toast.error("No se pudo cargar", "No se pudo obtener el detalle de este pago."))
+      .finally(() => setLoading(false));
+  }, [m]); // eslint-disable-line
+
+  if (!m) return null;
+
+  const filaSt = { display: "flex", justifyContent: "space-between", gap: 12, fontSize: 13, padding: "7px 0", borderBottom: "1px solid var(--border)" };
+  const etiquetaSt = { color: "var(--text-secondary)" };
+  const valorSt = { color: "var(--text-primary)", fontWeight: 600, textAlign: "right" };
+
+  const reenviar = async () => {
+    setReenviando(true);
+    try {
+      await reenviarRecibo(m.id);
+      toast.success("Comprobante reenviado", "Se mandó de nuevo al correo del miembro.");
+    } catch (err) {
+      toast.error("No se pudo reenviar", err.response?.data?.error || "Error interno.");
+    } finally {
+      setReenviando(false);
+    }
+  };
+
+  const imprimir = async () => {
+    setImprimiendo(true);
+    try {
+      await imprimirEnTerminal(m.id);
+      toast.success("Enviado a la terminal", "El comprobante se está imprimiendo.");
+    } catch (err) {
+      toast.error("No se pudo imprimir", err.response?.data?.error || "Error interno.");
+    } finally {
+      setImprimiendo(false);
+    }
+  };
+
+  return (
+    <div onClick={e => e.target === e.currentTarget && onClose()}
+      style={{ position: "fixed", inset: 0, zIndex: 9000, background: "rgba(0,0,0,.65)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
+      <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 16, width: "100%", maxWidth: 460, maxHeight: "90vh", overflowY: "auto" }}>
+        <div style={{ padding: "20px 24px 14px", borderBottom: "1px solid var(--border)" }}>
+          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: "var(--text-primary)" }}>Detalle del pago</h3>
+          <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "var(--text-secondary)" }}>{m.titulo}</p>
+        </div>
+
+        <div style={{ padding: "16px 24px 24px" }}>
+          {loading ? (
+            <p style={{ fontSize: 13, color: "var(--text-secondary)", textAlign: "center", padding: "20px 0" }}>Cargando…</p>
+          ) : !detalle ? (
+            <p style={{ fontSize: 13, color: "var(--text-secondary)", textAlign: "center", padding: "20px 0" }}>No se pudo cargar el detalle.</p>
+          ) : (
+            <>
+              <div style={filaSt}><span style={etiquetaSt}>Monto</span><span style={valorSt}>{formatMoney(detalle.monto)}</span></div>
+              <div style={filaSt}><span style={etiquetaSt}>Método</span><span style={valorSt}>{detalle.metodo_pago}</span></div>
+              <div style={filaSt}><span style={etiquetaSt}>Fecha</span><span style={valorSt}>{formatFecha(detalle.fecha_pago)}</span></div>
+              {detalle.membresia && (
+                <div style={filaSt}><span style={etiquetaSt}>Membresía</span><span style={valorSt}>{detalle.membresia.nombre} ({formatMoney(detalle.membresia.precio)})</span></div>
+              )}
+              {detalle.tipo_pago === "inscripcion" && detalle.costo_inscripcion != null && (
+                <div style={filaSt}><span style={etiquetaSt}>Costo de inscripción</span><span style={valorSt}>{formatMoney(detalle.costo_inscripcion)}</span></div>
+              )}
+              {detalle.vigencia && (
+                <div style={filaSt}><span style={etiquetaSt}>Vigencia</span><span style={valorSt}>{formatFecha(detalle.vigencia.fecha_inicio)} – {formatFecha(detalle.vigencia.fecha_fin)}</span></div>
+              )}
+              {detalle.referencia && (
+                <div style={filaSt}><span style={etiquetaSt}>Referencia</span><span style={valorSt}>{detalle.referencia}</span></div>
+              )}
+              {detalle.miembro?.email && (
+                <div style={filaSt}><span style={etiquetaSt}>Correo del miembro</span><span style={valorSt}>{detalle.miembro.email}</span></div>
+              )}
+              <div style={{ ...filaSt, borderBottom: "none" }}>
+                <span style={etiquetaSt}>Registrado por</span>
+                <span style={valorSt}>{detalle.registrado_por?.nombre || "— (en línea / sin actor)"}</span>
+              </div>
+
+              <div style={{ display: "flex", gap: 8, marginTop: 18 }}>
+                <button onClick={reenviar} disabled={reenviando || !detalle.miembro?.email}
+                  title={!detalle.miembro?.email ? "El miembro no tiene correo registrado" : ""}
+                  style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "9px 0", borderRadius: 8, border: "1px solid var(--border)", background: "transparent", color: "var(--text-secondary)", fontSize: 12.5, fontWeight: 600, cursor: (reenviando || !detalle.miembro?.email) ? "not-allowed" : "pointer", opacity: !detalle.miembro?.email ? .5 : 1 }}>
+                  <MailIcon /> {reenviando ? "Enviando…" : "Reenviar comprobante"}
+                </button>
+                <button onClick={imprimir} disabled={imprimiendo}
+                  style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "9px 0", borderRadius: 8, border: "none", background: "var(--accent-dim)", color: "var(--accent-soft)", fontSize: 12.5, fontWeight: 700, cursor: imprimiendo ? "not-allowed" : "pointer" }}>
+                  <PrinterIcon /> {imprimiendo ? "Enviando…" : "Imprimir en terminal"}
+                </button>
+              </div>
+            </>
+          )}
+          <button type="button" onClick={onClose}
+            style={{ width: "100%", padding: 9, borderRadius: 10, border: "1px solid var(--border)", background: "transparent", color: "var(--text-secondary)", fontSize: 13, fontWeight: 600, cursor: "pointer", marginTop: 14 }}>
+            Cerrar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ── Confirmación simple (eliminar pago) ── */
 function ConfirmDialog({ open, title, message, onConfirm, onCancel }) {
   if (!open) return null;
@@ -362,9 +483,14 @@ export default function PagosDashboard() {
   const [confirmEliminar, setConfirmEliminar] = useState(null); // movimiento o null
   const [eliminando,     setEliminando]     = useState(false);
 
+  // Ver detalle ampliado de un pago de membresía
+  const [detalleAbierto, setDetalleAbierto] = useState(null); // movimiento o null
+
   // Filtros
   const [tipoFiltro,  setTipoFiltro]  = useState("todos");   // todos | membresia | venta
   const [catFiltro,   setCatFiltro]   = useState("");         // "" | nombre categoría
+  const [membresias,     setMembresias]     = useState([]);   // catálogo del gimnasio, para el filtro
+  const [membresiaFiltro, setMembresiaFiltro] = useState(0);  // 0 = todas
   const [anio,        setAnio]        = useState(0);          // 0 = histórico completo
   const [mes,         setMes]         = useState(0);          // 0 = año completo
   // Granularidad del periodo: "anio" es el flujo clásico (Todo/Año/Mes);
@@ -383,6 +509,16 @@ export default function PagosDashboard() {
     }
   }, [tipoFiltro]); // eslint-disable-line
 
+  // Catálogo de tipos de membresía, para el filtro -- se carga una sola vez.
+  // getMembresias() es solo-lectura para Propietario/Administrador; un
+  // Recepcionista recibe 403 y el filtro simplemente no aparece (silencioso,
+  // igual que categorías arriba no es crítico para usar la pantalla).
+  useEffect(() => {
+    getMembresias()
+      .then(r => setMembresias(r.data || r || []))
+      .catch(() => {});
+  }, []);
+
   // Traduce el modo de periodo activo a lo que entiende la API: desde/hasta
   // para día y semana, anio/mes para el flujo clásico.
   const calcularPeriodo = (
@@ -395,10 +531,12 @@ export default function PagosDashboard() {
 
   const loadData = useCallback(async (
     page = 1, tipo = tipoFiltro, cat = catFiltro, periodo = calcularPeriodo(),
+    idMembresia = membresiaFiltro,
   ) => {
     setLoading(true);
     try {
       const params = { page, tipo, categoria: cat, per_page: 10 };
+      if (idMembresia) params.id_membresia = idMembresia;
       if (periodo.desde && periodo.hasta) {
         params.desde = periodo.desde;
         params.hasta = periodo.hasta;
@@ -425,7 +563,7 @@ export default function PagosDashboard() {
     } finally {
       setLoading(false);
     }
-  }, [tipoFiltro, catFiltro, anio, mes, modoPeriodo, fechaDia, fechaSemana]); // eslint-disable-line
+  }, [tipoFiltro, catFiltro, anio, mes, modoPeriodo, fechaDia, fechaSemana, membresiaFiltro]); // eslint-disable-line
 
   // Carga inicial
   useEffect(() => { loadData(1, "todos", "", { anio: 0, mes: 0 }); }, []); // eslint-disable-line
@@ -442,6 +580,12 @@ export default function PagosDashboard() {
     const nueva = cat === catFiltro ? "" : cat; // toggle
     setCatFiltro(nueva);
     loadData(1, "venta", nueva, calcularPeriodo());
+  };
+
+  const handleMembresia = (idMembresia) => {
+    const nueva = idMembresia === membresiaFiltro ? 0 : idMembresia; // toggle
+    setMembresiaFiltro(nueva);
+    loadData(1, tipoFiltro, catFiltro, calcularPeriodo(), nueva);
   };
 
   const handlePeriodo = (nuevoAnio, nuevoMes) => {
@@ -628,7 +772,32 @@ export default function PagosDashboard() {
           </div>
         )}
 
-        {/* Fila 2: categorías (sólo cuando tipo = venta y hay categorías) */}
+        {/* Fila 2: tipo de membresía (cuando tipo = todos o membresia) */}
+        {tipoFiltro !== "venta" && membresias.length > 0 && (
+          <div style={{
+            display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap",
+            paddingTop: 10, borderTop: "1px solid var(--border,rgba(255,255,255,.06))",
+          }}>
+            <span style={{ fontSize: 11, color: "var(--text-tertiary,var(--text-tertiary))", fontWeight: 600, marginRight: 2 }}>
+              Tipo de membresía:
+            </span>
+            <FilterPill active={membresiaFiltro === 0} onClick={() => handleMembresia(0)} color="var(--accent-soft)">
+              Todas
+            </FilterPill>
+            {membresias.map(tm => (
+              <FilterPill
+                key={tm.id}
+                active={membresiaFiltro === tm.id}
+                onClick={() => handleMembresia(tm.id)}
+                color="var(--accent-soft)"
+              >
+                <AwardIcon /> {tm.nombre}
+              </FilterPill>
+            ))}
+          </div>
+        )}
+
+        {/* Fila 3: categorías (sólo cuando tipo = venta y hay categorías) */}
         {tipoFiltro === "venta" && categorias.length > 0 && (
           <div style={{
             display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap",
@@ -707,6 +876,7 @@ export default function PagosDashboard() {
               <MovimientoCard key={m.id} m={m}
                 onEdit={m.tipo === "membresia" ? setEditando : null}
                 onDelete={m.tipo === "membresia" ? handleEliminar : null}
+                onViewDetail={m.tipo === "membresia" ? setDetalleAbierto : null}
               />
             ))}
           </div>
@@ -739,6 +909,12 @@ export default function PagosDashboard() {
         pago={editando}
         onClose={() => setEditando(null)}
         onSaved={() => { setEditando(null); loadData(pagination.page, tipoFiltro, catFiltro, calcularPeriodo()); }}
+        toast={toast}
+      />
+
+      <DetallePagoModal
+        m={detalleAbierto}
+        onClose={() => setDetalleAbierto(null)}
         toast={toast}
       />
 
