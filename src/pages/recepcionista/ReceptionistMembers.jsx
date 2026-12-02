@@ -497,7 +497,7 @@ export default function ReceptionistMembers() {
         }} />
         <input
           type="text"
-          placeholder="Buscar por nombre, correo o ID…"
+          placeholder="Buscar por nombre o ID…"
           value={search}
           onChange={e => setSearch(e.target.value)}
           style={{

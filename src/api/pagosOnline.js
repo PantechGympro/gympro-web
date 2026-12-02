@@ -41,6 +41,15 @@ export const togglePasarela = (proveedor) =>
 export const eliminarPasarela = (proveedor, passwordActual) =>
   API.delete(`/owner/pasarelas/${proveedor}`, { data: { password_actual: passwordActual } });
 
+// ── Terminal física Mercado Pago Point ────────────────────────────────────────
+// Requiere que Mercado Pago ya esté configurado y activo arriba -- el backend
+// devuelve 409 con un mensaje claro si todavía no lo está.
+
+export const getDispositivosPoint = () => API.get("/owner/pasarelas/mercadopago/point/dispositivos");
+
+export const guardarDispositivoPoint = (deviceId) =>
+  API.put("/owner/pasarelas/mercadopago/point/dispositivo", { device_id: deviceId });
+
 // ── Checkout ──────────────────────────────────────────────────────────────────
 
 /** Métodos de pago en línea activos en el gimnasio actual. */
