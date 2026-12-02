@@ -71,7 +71,9 @@ export default function MembresiasPorVencer({ embebido = false }) {
     const q = busqueda.trim().toLowerCase();
     if (!q) return filas;
     return filas.filter((f) =>
-      [f.nombre, f.email, f.telefono, f.tipo_membresia].some((v) => String(v || "").toLowerCase().includes(q)));
+      // El correo se saca a propósito del filtro (ene/2026): ver nota en
+      // owner_gym/CobrarMembresia.jsx / recepcionista_routes.py.
+      [f.nombre, f.telefono, f.tipo_membresia].some((v) => String(v || "").toLowerCase().includes(q)));
   }, [filas, busqueda]);
 
   const estiloChip = (activo) => ({

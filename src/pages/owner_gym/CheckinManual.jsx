@@ -106,7 +106,7 @@ export default function CheckinManual({ embebido = false }) {
       <div style={{ position: "relative", marginBottom: 12 }}>
         <FiSearch style={{ position: "absolute", left: 14, top: 16, color: "var(--text-secondary)" }} aria-hidden />
         <input type="search" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} autoFocus
-               placeholder="Filtrar por nombre, correo, teléfono o número de socio" aria-label="Buscar miembro"
+               placeholder="Filtrar por nombre, teléfono o número de socio" aria-label="Buscar miembro"
                style={{ width: "100%", minHeight: 48, padding: "0 14px 0 40px", borderRadius: 12, fontSize: 16,
                         border: "1px solid var(--border-color, #cbd5e1)", background: "var(--bg-card)", color: "var(--text-primary)" }} />
       </div>

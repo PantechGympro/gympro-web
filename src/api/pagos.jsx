@@ -35,10 +35,11 @@ export const registrarPago = async (data) => {
  */
 export const getTodosMovimientos = async ({
   page = 1, tipo = "todos", categoria = "", anio = 0, mes = 0,
-  desde = "", hasta = "", per_page = 0,
+  desde = "", hasta = "", per_page = 0, id_membresia = 0,
 } = {}) => {
   const params = new URLSearchParams({ page, tipo });
   if (categoria) params.set("categoria", categoria);
+  if (id_membresia) params.set("id_membresia", id_membresia);
   if (desde && hasta) {
     params.set("desde", desde);
     params.set("hasta", hasta);
@@ -74,6 +75,34 @@ export const editarPago = async (id, data) => {
 // `membresia_revertida` en la respuesta indica qué ocurrió (ver eliminar_pago()).
 export const eliminarPago = async (id) => {
   const res = await axios.delete(`${API_URL}/${id}`, {
+    headers: authHeader(),
+  });
+  return res.data;
+};
+
+// Vista ampliada de un pago de membresía: miembro, tipo de membresía (de PG,
+// no el texto libre de `concepto`), quién lo registró y con qué vigencia
+// quedó la membresía después de este pago. Ver detalle_pago() en el backend.
+export const getDetallePago = async (id) => {
+  const res = await axios.get(`${API_URL}/${id}/detalle`, {
+    headers: authHeader(),
+  });
+  return res.data;
+};
+
+// Reenvía por correo el comprobante de un pago ya registrado.
+export const reenviarRecibo = async (id) => {
+  const res = await axios.post(`${API_URL}/${id}/reenviar-recibo`, {}, {
+    headers: authHeader(),
+  });
+  return res.data;
+};
+
+// Envía el monto de un pago ya cobrado a la terminal física Mercado Pago
+// Point del gimnasio, para que imprima el comprobante al instante. No
+// vuelve a cobrar nada -- ver imprimir_pago_en_terminal() en el backend.
+export const imprimirEnTerminal = async (id) => {
+  const res = await axios.post(`${API_URL}/${id}/imprimir-point`, {}, {
     headers: authHeader(),
   });
   return res.data;

@@ -125,7 +125,9 @@ export default function CobrarMembresia() {
     const q = search.trim().toLowerCase();
     if (!q) return true;
     if (/^\d+$/.test(q) && String(m.id_usuario_pg ?? "") === q) return true;
-    return (m.nombre || "").toLowerCase().includes(q) || (m.email || "").toLowerCase().includes(q);
+    // El correo se saca del filtro a propósito (ene/2026): podía coincidir
+    // con el texto buscado y confundirse con nombre o número de socio.
+    return (m.nombre || "").toLowerCase().includes(q);
   });
 
   const membresiasFiltradas = membresias.filter(m => m.activo !== false);
@@ -258,7 +260,7 @@ export default function CobrarMembresia() {
                     <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--text-secondary)", pointerEvents: "none" }}><SearchIcon /></span>
                     <input
                       style={{ ...inputSt, paddingLeft: 36 }}
-                      placeholder="Buscar por nombre, email o ID…"
+                      placeholder="Buscar por nombre o ID…"
                       value={search}
                       onChange={e => setSearch(e.target.value)}
                       autoComplete="off"

@@ -839,7 +839,7 @@ export default function MiembrosDashboard() {
         <input
           value={search}
           onChange={e => { setSearch(e.target.value); setPage(1); }}
-          placeholder="Buscar por nombre, email o ID…"
+          placeholder="Buscar por nombre o ID…"
           style={{ ...inputSt, paddingLeft: 36, width: "100%", borderRadius: 10 }}
         />
         {search && (

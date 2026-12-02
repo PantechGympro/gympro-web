@@ -15,7 +15,9 @@ import {
 } from "react-icons/fi";
 import {
   getPasarelas, guardarPasarela, probarPasarela, togglePasarela, eliminarPasarela,
+  getDispositivosPoint, guardarDispositivoPoint,
 } from "../../api/pagosOnline";
+import { FiPrinter } from "react-icons/fi";
 import { normalizarRol, ROL_ADMINISTRADOR } from "../../constants/roles";
 
 // SCRUM-221 / HU-50: solo el propietario puede cambiar la cuenta de cobro --
@@ -302,6 +304,98 @@ function TarjetaPasarela({ pasarela, onRecargar, soloLectura }) {
           </button>
         )}
       </div>
+
+      {pasarela.proveedor === "mercadopago" && listo && pasarela.activo && (
+        <TerminalPoint deviceIdActual={pasarela.device_id_point} soloLectura={soloLectura} />
+      )}
+    </div>
+  );
+}
+
+/*
+ * Terminal física Mercado Pago Point -- para imprimir al instante el
+ * comprobante de un pago ya cobrado (ver botón "Imprimir en terminal" en
+ * PagosDashboard.jsx / imprimir_pago_en_terminal() en el backend). Solo
+ * tiene sentido una vez que Mercado Pago ya está configurado y activo: la
+ * lista de terminales se pide con el access_token ya guardado arriba.
+ */
+function TerminalPoint({ deviceIdActual, soloLectura }) {
+  const [dispositivos, setDispositivos] = useState(null); // null = aún no cargado
+  const [cargando, setCargando]         = useState(false);
+  const [guardando, setGuardando]       = useState(false);
+  const [seleccion, setSeleccion]       = useState(deviceIdActual || "");
+
+  useEffect(() => { setSeleccion(deviceIdActual || ""); }, [deviceIdActual]);
+
+  const cargarDispositivos = async () => {
+    setCargando(true);
+    try {
+      const { data } = await getDispositivosPoint();
+      setDispositivos(data || []);
+    } catch (e) {
+      alerta("error", "No se pudieron listar las terminales",
+        e?.response?.data?.msg || "Revisa que la cuenta tenga una terminal Point vinculada.");
+      setDispositivos([]);
+    } finally { setCargando(false); }
+  };
+
+  const guardar = async () => {
+    setGuardando(true);
+    try {
+      await guardarDispositivoPoint(seleccion || null);
+      alerta("success", "Terminal vinculada",
+        seleccion ? "Los pagos ahora pueden imprimirse en esta terminal." : "Se quitó la terminal vinculada.");
+    } catch (e) {
+      alerta("error", "No se pudo guardar", e?.response?.data?.msg || "Error inesperado");
+    } finally { setGuardando(false); }
+  };
+
+  return (
+    <div style={{ marginTop: 16, paddingTop: 16, borderTop: "1px solid var(--border)" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+        <FiPrinter style={{ color: "var(--accent)" }} />
+        <h4 style={{ margin: 0, fontSize: 13.5, fontWeight: 700, color: "var(--text-primary)" }}>
+          Terminal física (Mercado Pago Point)
+        </h4>
+      </div>
+      <p style={{ fontSize: 12, color: "var(--text-secondary)", margin: "0 0 10px" }}>
+        Vincula la terminal del gimnasio para poder imprimir al instante el comprobante de
+        un pago ya cobrado, sin volver a cobrarlo. Solo aparecen las terminales que ya estén
+        vinculadas a esta cuenta de Mercado Pago.
+      </p>
+
+      {dispositivos === null ? (
+        <button style={btn("ghost")} onClick={cargarDispositivos} disabled={cargando || soloLectura}>
+          <FiRefreshCw /> {cargando ? "Buscando terminales…" : "Buscar terminales"}
+        </button>
+      ) : dispositivos.length === 0 ? (
+        <p style={{ fontSize: 12.5, color: "var(--warning)" }}>
+          No se encontró ninguna terminal vinculada a esta cuenta todavía. Verifica en la app
+          Mercado Pago / Punto de Venta que la terminal esté encendida y conectada, y vuelve a
+          intentar.
+        </p>
+      ) : (
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <select
+            value={seleccion}
+            onChange={(e) => setSeleccion(e.target.value)}
+            disabled={soloLectura}
+            style={{ ...inputStyle, width: "auto", minWidth: 220 }}
+          >
+            <option value="">Ninguna (no imprimir en terminal)</option>
+            {dispositivos.map((d) => (
+              <option key={d.device_id} value={d.device_id}>
+                {d.modelo} {d.operando ? "" : "(fuera de modo punto de venta)"}
+              </option>
+            ))}
+          </select>
+          {!soloLectura && (
+            <button style={btn("primary")} onClick={guardar} disabled={guardando}>
+              <FiSave /> {guardando ? "Guardando…" : "Guardar terminal"}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
